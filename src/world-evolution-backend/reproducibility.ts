@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "./open-world-host-adapter.js";
 import type {
   WorldEvolutionRunRequest,
   WorldEvolutionRunResult,
@@ -37,7 +38,7 @@ function stableJson(value: unknown): unknown {
   if (value != null && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
-        .sort(([a], [b]) => a.localeCompare(b))
+        .sort(([a], [b]) => compareCodeUnits(a, b))
         .map(([key, entry]) => [key, stableJson(entry)]),
     );
   }

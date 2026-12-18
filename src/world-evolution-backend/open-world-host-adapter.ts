@@ -9,6 +9,14 @@ import {
   type WorldEvolutionInput,
 } from "./host-schema.js";
 
+/**
+ * Compare strings by UTF-16 code units, independent of the host locale.
+ * Avoid localeCompare in canonicalization: default collation varies by runtime locale.
+ */
+export function compareCodeUnits(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export const OPEN_WORLD_HOST_ADAPTER_SCHEMA_VERSION = "ananke.open-world-host-adapter.v1" as const;
 
 export interface MetadataBuckets {
@@ -119,14 +127,14 @@ export function canonicalizeOpenWorldInput(input: OpenWorldHostInput): OpenWorld
     ...(input.environment.climateByPolity != null ? {
       climateByPolity: [...input.environment.climateByPolity]
         .map((entry) => ({ polityId: entry.polityId, active: [...entry.active] }))
-        .sort((a, b) => a.polityId.localeCompare(b.polityId)),
+        .sort((a, b) => compareCodeUnits(a.polityId, b.polityId)),
     } : {}),
     ...withOptional("metadata", canonicalizeMetadataBuckets(input.environment.metadata)),
   };
 
   const lore = input.lore == null ? undefined : {
     ...withOptional("summary", input.lore.summary),
-    ...(input.lore.tags != null ? { tags: [...input.lore.tags].sort((a, b) => a.localeCompare(b)) } : {}),
+    ...(input.lore.tags != null ? { tags: [...input.lore.tags].sort((a, b) => compareCodeUnits(a, b)) } : {}),
     ...withOptional("metadata", canonicalizeMetadataBuckets(input.lore.metadata)),
   };
 
@@ -136,22 +144,22 @@ export function canonicalizeOpenWorldInput(input: OpenWorldHostInput): OpenWorld
     tick: Math.max(0, Math.floor(input.tick ?? 0)),
     regions: [...input.regions]
       .map((region) => ({ ...region, ...withOptional("metadata", canonicalizeMetadataBuckets(region.metadata)) }))
-      .sort((a, b) => a.id.localeCompare(b.id)),
+      .sort((a, b) => compareCodeUnits(a.id, b.id)),
     settlements: [...input.settlements]
       .map((settlement) => ({ ...settlement, ...withOptional("metadata", canonicalizeMetadataBuckets(settlement.metadata)) }))
-      .sort((a, b) => a.id.localeCompare(b.id)),
+      .sort((a, b) => compareCodeUnits(a.id, b.id)),
     factions: [...input.factions]
       .map((faction) => ({ ...faction, ...withOptional("metadata", canonicalizeMetadataBuckets(faction.metadata)) }))
-      .sort((a, b) => a.id.localeCompare(b.id)),
+      .sort((a, b) => compareCodeUnits(a.id, b.id)),
     ...(input.resources != null ? {
       resources: [...input.resources]
         .map((resource) => ({ ...resource, ...withOptional("metadata", canonicalizeMetadataBuckets(resource.metadata)) }))
-        .sort((a, b) => a.id.localeCompare(b.id)),
+        .sort((a, b) => compareCodeUnits(a.id, b.id)),
     } : {}),
     ...(input.tradeLinks != null ? {
       tradeLinks: [...input.tradeLinks]
         .map((tradeLink) => ({ ...tradeLink, ...withOptional("metadata", canonicalizeMetadataBuckets(tradeLink.metadata)) }))
-        .sort((a, b) => a.id.localeCompare(b.id)),
+        .sort((a, b) => compareCodeUnits(a.id, b.id)),
     } : {}),
     ...withOptional("environment", environment),
     ...withOptional("lore", lore),
@@ -308,14 +316,14 @@ function canonicalizeMetadataBuckets(metadata: MetadataBuckets | undefined): Met
 }
 
 function canonicalizeStringRecord(record: Record<string, string>): Record<string, string> {
-  return Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b)));
+  return Object.fromEntries(Object.entries(record).sort(([a], [b]) => compareCodeUnits(a, b)));
 }
 
 function canonicalizeRecord(record: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
   if (record == null) return undefined;
   return Object.fromEntries(
     Object.entries(record)
-      .sort(([a], [b]) => a.localeCompare(b))
+      .sort(([a], [b]) => compareCodeUnits(a, b))
       .map(([key, value]) => [key, canonicalizeUnknown(value)]),
   );
 }
@@ -325,7 +333,7 @@ function canonicalizeUnknown(value: unknown): unknown {
   if (value != null && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
-        .sort(([a], [b]) => a.localeCompare(b))
+        .sort(([a], [b]) => compareCodeUnits(a, b))
         .map(([key, entry]) => [key, canonicalizeUnknown(entry)]),
     );
   }

@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 import {
   buildEvolutionRunReproducibilityRecord,
   mapOpenWorldHostToEvolutionInput,
+  compareCodeUnits,
   runWorldEvolution,
   toAnankeEvolutionState,
   toWorldEvolutionRunRequest,
@@ -21,6 +23,14 @@ function readJson<T>(name: string): T {
 }
 
 describe("world-evolution reproducibility", () => {
+  it("uses code-unit ordering regardless of the runtime locale", () => {
+    const values = ["ä", "z", "a", "Z"];
+    const expected = [...values].sort(compareCodeUnits);
+    expect([...values].sort(compareCodeUnits)).toEqual(expected);
+    expect(compareCodeUnits("a", "Z")).toBeGreaterThan(0);
+    expect(compareCodeUnits("Z", "ä")).toBeLessThan(0);
+  });
+
   it("builds stable fingerprints for equivalent host inputs", () => {
     const input = readJson<OpenWorldHostInput>("openworld-host-input.sample.json");
     const shuffled: OpenWorldHostInput = {

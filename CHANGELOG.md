@@ -8,6 +8,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Make OpenWorld host canonicalization and replay-proof key ordering locale independent, and add regression coverage for code-unit ordering.
+
 ## [0.5.4] — 2026-06-14
 
 ### Added

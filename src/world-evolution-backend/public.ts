@@ -64,6 +64,7 @@ export type {
 
 export {
   OPEN_WORLD_HOST_ADAPTER_SCHEMA_VERSION,
+  compareCodeUnits,
   canonicalizeOpenWorldInput,
   mapOpenWorldHostToEvolutionInput,
   toAnankeEvolutionStateFromOpenWorld,
