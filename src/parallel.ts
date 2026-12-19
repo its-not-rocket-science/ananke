@@ -88,7 +88,7 @@ export interface MergeResult {
  * Split a `WorldState` into N independent partition slices.
  *
  * Each partition slice contains:
- * - All world-level scalar / subsystem fields (shared, copy-on-write).
+ * - A local runtime state and local field-effect timers. Nested registries remain shared.
  * - Only the entities whose ids appear in `spec.entities`.
  *
  * Entity ids not referenced in any spec are silently dropped from all slices.
@@ -116,10 +116,16 @@ export function partitionWorld(world: WorldState, specs: PartitionSpec[]): World
     // Maintain canonical ascending-id sort within partition
     entities.sort((a, b) => a.id - b.id);
 
-    return {
-      ...(world as object),
-      entities,
-    } as WorldState;
+    const slice: WorldState = { ...world, entities };
+
+    // In-process steps need their own timers even without a worker's structured clone.
+    if (world.runtimeState) slice.runtimeState = { ...world.runtimeState };
+
+    if (world.activeFieldEffects) {
+      slice.activeFieldEffects = world.activeFieldEffects.map(effect => ({ ...effect }));
+    }
+
+    return slice;
   });
 }
 
