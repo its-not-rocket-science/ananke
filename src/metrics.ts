@@ -122,7 +122,14 @@ export class CollectingTrace implements TraceSink {
   readonly events: TraceEvent[] = [];
 
   onEvent(ev: TraceEvent): void {
-    this.events.push(ev);
+    // Later commands overwrite intent, and repulsion adjusts velocity after Move fires.
+    if (ev.kind === TraceKinds.Intent) {
+      this.events.push({ ...ev, intent: structuredClone(ev.intent) });
+    } else if (ev.kind === TraceKinds.Move) {
+      this.events.push({ ...ev, pos: { ...ev.pos }, vel: { ...ev.vel } });
+    } else {
+      this.events.push(ev);
+    }
   }
 
   /** Remove all accumulated events. */

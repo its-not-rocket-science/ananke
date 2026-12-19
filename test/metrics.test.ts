@@ -30,6 +30,43 @@ describe("CollectingTrace", () => {
     expect(tracer.events.length).toBeGreaterThan(0);
   });
 
+  it("keeps the same intent history across a world copy between ticks", () => {
+    function run(copy: boolean) {
+      let world = mkWorld(42, [mkHumanoidEntity(1, 1, 0, 0)]);
+      const trace = new CollectingTrace();
+      for (const x of [1, -1]) {
+        if (copy && world.tick === 1) world = structuredClone(world);
+        const move = { kind: "move", mode: "walk", intensity: q(1), dir: { x, y: 0, z: 0 } } as const;
+        stepWorld(world, new Map([[1, [move]]]), { ...BASE_CTX, trace });
+      }
+      return trace.events.filter(ev => ev.kind === TraceKinds.Intent);
+    }
+
+    const continuous = run(false);
+    expect(continuous).toEqual(run(true));
+    expect(continuous).toMatchObject([
+      { tick: 0, intent: { move: { dir: { x: 1 } } } },
+      { tick: 1, intent: { move: { dir: { x: -1 } } } },
+    ]);
+  });
+
+  it("preserves movement at emission even when repulsion changes velocity in the same tick", () => {
+    const world = mkWorld(42, [mkHumanoidEntity(1, 1, 0, 0), mkHumanoidEntity(2, 1, to.m(0.2), 0)]);
+    const collected = new CollectingTrace();
+    const emitted: TraceEvent[] = [];
+    const trace = {
+      onEvent(ev: TraceEvent) {
+        if (ev.kind === TraceKinds.Move) emitted.push(structuredClone(ev));
+        collected.onEvent(ev);
+      },
+    };
+
+    stepWorld(world, new Map(), { ...BASE_CTX, trace });
+    expect(emitted).toHaveLength(2);
+    expect(world.entities[0]!.velocity_mps.x).not.toBe(0);
+    expect(collected.events.filter(ev => ev.kind === TraceKinds.Move)).toEqual(emitted);
+  });
+
   it("clear() empties accumulated events", () => {
     const tracer = new CollectingTrace();
     tracer.onEvent({ kind: TraceKinds.TickStart, tick: 0 });
