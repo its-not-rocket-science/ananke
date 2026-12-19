@@ -274,6 +274,25 @@ describe("session facade pack loading and summary metadata", () => {
     });
   });
 
+  it("preserves world_evolution resume options across serializeSession and deserializeSession", () => {
+    const evo = createSession({
+      mode: "world_evolution",
+      canonicalSnapshot: createCanonicalSnapshot(4242),
+      includeDeltas: true,
+      checkpointInterval: 3,
+      label: "persisted-opts",
+    });
+    runSession(evo, { steps: 3 });
+
+    const restored = deserializeSession(serializeSession(evo));
+    expect(restored.mode).toBe("world_evolution");
+    if (restored.mode === "world_evolution") {
+      expect(restored.state.evolution.label).toBe("persisted-opts");
+      expect(restored.state.evolution.state.defaultIncludeDeltas).toBe(true);
+      expect(restored.state.evolution.state.defaultCheckpointInterval).toBe(3);
+    }
+  });
+
   it("exposes session facade from the public package subpath", () => {
     const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
       exports?: Record<string, { import?: string; types?: string }>;

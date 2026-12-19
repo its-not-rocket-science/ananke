@@ -19,6 +19,7 @@ import {
   type EvolutionRequest,
   type EvolutionRuleset,
   type EvolutionSession,
+  type ResumeEvolutionOptions,
 } from "./world-evolution.js";
 import {
   type WorldEvolutionRulesetId,
@@ -171,6 +172,7 @@ interface WorldEvolutionSerializedPayload {
   id: string;
   createdAt: number;
   checkpointJson: string;
+  options?: ResumeEvolutionOptions;
 }
 
 export function createSession(config: SessionConfig): SessionHandle {
@@ -349,6 +351,13 @@ export function serializeSession(session: SessionHandle): string {
         id: session.id,
         createdAt: session.createdAt,
         checkpointJson: serializeEvolutionIntermediateState(session.state.evolution),
+        options: {
+          ...(session.state.evolution.label != null ? { label: session.state.evolution.label } : {}),
+          ...(session.state.evolution.state.defaultCheckpointInterval != null
+            ? { checkpointInterval: session.state.evolution.state.defaultCheckpointInterval }
+            : {}),
+          includeDeltas: session.state.evolution.state.defaultIncludeDeltas,
+        },
       },
     };
 
@@ -387,7 +396,7 @@ export function deserializeSession(json: string): SessionHandle {
   }
 
   const payload = envelope.payload as WorldEvolutionSerializedPayload;
-  const evolution = resumeEvolutionSessionFromCheckpoint(deserializeEvolutionCheckpoint(payload.checkpointJson));
+  const evolution = resumeEvolutionSessionFromCheckpoint(deserializeEvolutionCheckpoint(payload.checkpointJson), payload.options);
   return {
     mode: "world_evolution",
     id: payload.id,
