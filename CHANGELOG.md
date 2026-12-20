@@ -8,6 +8,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Host evolution sessions now honor the input profile and rule overrides, so a session and a direct run apply the same treaty strength boost. Explicit session rulesets still take precedence.
+
 ## [0.5.4] — 2026-06-14
 
 ### Added

@@ -115,11 +115,13 @@ export function createHostEvolutionSession(config: HostOrchestrationSessionConfi
     ...(config.includeDeltas != null ? { includeDeltas: config.includeDeltas } : {}),
   });
 
+  const ruleset = config.ruleset ?? runRequest.profile;
+
   return createEvolutionSession({
     seed: runRequest.snapshot.worldSeed,
     canonicalSnapshot: runRequest.snapshot,
     ...(config.rulesetId != null ? { rulesetId: config.rulesetId } : {}),
-    ...(config.ruleset != null ? { ruleset: config.ruleset } : {}),
+    ...(ruleset && { ruleset }),
     ...(config.checkpointInterval != null ? { checkpointInterval: config.checkpointInterval } : {}),
     ...(config.includeDeltas != null ? { includeDeltas: config.includeDeltas } : {}),
     ...(config.label != null ? { label: config.label } : {}),
