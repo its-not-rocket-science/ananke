@@ -44,6 +44,8 @@ export interface HostPolity {
   techEra?: TechEra;
   governanceType?: GovernanceType;
   activeLawIds?: string[];
+  /** Military strength in Q units [0, SCALE.Q]; round-trips through the host snapshot. */
+  militaryStrength_Q?: number;
   metadata?: Record<string, unknown>;
 }
 
@@ -371,9 +373,9 @@ export function toAnankeEvolutionState(input: WorldEvolutionInput): AnankeEvolut
       population: p.population ?? Math.max(0, derivedPopulationByPolity.get(p.id) ?? 0),
       treasury_cu: p.treasury_cu ?? 0,
       techEra: p.techEra ?? TechEraCode.Medieval,
-      militaryStrength_Q: 0,
       stabilityQ: clampQField(p.stabilityQ ?? Math.floor(SCALE.Q * 0.70)),
       moraleQ: clampQField(p.moraleQ ?? Math.floor(SCALE.Q * 0.65)),
+      militaryStrength_Q: clampQField(p.militaryStrength_Q ?? 0),
     })),
     pairs,
     activeWars,
@@ -446,6 +448,7 @@ export function fromAnankeEvolutionState(
       activeLawIds: [...(governance?.activeLawIds ?? [])],
     };
     if (governance != null) polity.governanceType = governance.governanceType;
+    if (p.militaryStrength_Q != null) polity.militaryStrength_Q = p.militaryStrength_Q;
     const metadata = context?.passthrough.polityMetadataById[p.id];
     if (metadata != null) polity.metadata = metadata;
     return polity;
