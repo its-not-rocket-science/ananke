@@ -480,6 +480,18 @@ export function stepDowntime(
     const injClone     = cloneInjury(entity.injury);
     const injuryAtStart = captureInjurySummary(injClone);
 
+    const preview = {
+      ...entity,
+      injury: injClone,
+      condition: { ...entity.condition },
+      attributes: {
+        ...entity.attributes,
+        morphology: { ...entity.attributes.morphology },
+        performance: { ...entity.attributes.performance },
+      },
+      ...(entity.activeVenoms && { activeVenoms: entity.activeVenoms.map(v => ({ ...v })) }),
+    };
+
     const state: EState = {
       entityId: entity.id,
       injury:   injClone,
@@ -524,9 +536,9 @@ export function stepDowntime(
         );
       }
       // Phase 30: nutrition drain once per simulated second (entity resting, activity = 0)
-      stepNutrition(entity, 1.0, q(0) as Q);
+      stepNutrition(preview, 1.0, q(0) as Q);
       // Phase 32C: toxicology tick (venoms progress during downtime)
-      if (entity.activeVenoms?.length) stepToxicology(entity, 1.0);
+      if (preview.activeVenoms?.length) stepToxicology(preview, 1.0);
     }
 
     const injuryAtEnd = captureInjurySummary(injClone);
