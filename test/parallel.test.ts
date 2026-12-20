@@ -11,7 +11,12 @@ import {
   canonicaliseBoundaryPairs,
   type PartitionSpec,
 } from "../src/parallel.js";
+import { stepWorld } from "../src/sim/kernel.js";
 import { mkHumanoidEntity, mkWorld } from "../src/sim/testing.js";
+import { TICK_HZ } from "../src/sim/tick.js";
+import { v3 } from "../src/sim/vec3.js";
+import type { WorldState } from "../src/sim/world.js";
+import { q, SCALE } from "../src/units.js";
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -53,6 +58,56 @@ describe("canonicaliseBoundaryPairs", () => {
 });
 
 // ── partitionWorld ─────────────────────────────────────────────────────────────
+
+describe("partitionWorld in-process stepping", () => {
+  const specs: PartitionSpec[] = [
+    { regionIds: ["west"], entities: [1] },
+    { regionIds: ["east"], entities: [2] },
+  ];
+
+  function isolatedPair() {
+    return mkWorld(42, [mkHumanoidEntity(1, 1, 0, 0), mkHumanoidEntity(2, 1, 40 * SCALE.m, 0)]);
+  }
+
+  function step(state: WorldState) {
+    stepWorld(state, new Map(), { tractionCoeff: q(0.85) });
+  }
+
+  it.each(["forward", "reverse"])("advances nutrition once per entity in %s scheduling order", order => {
+    const world = isolatedPair();
+
+    for (let tick = 0; tick < TICK_HZ - 1; tick++) step(world);
+
+    const initialClock = world.runtimeState?.nutritionAccum;
+    const serial = structuredClone(world);
+    step(serial);
+
+    const slices = partitionWorld(world, specs);
+
+    for (const slice of order === "reverse" ? [...slices].reverse() : slices) step(slice);
+
+    const merged = mergePartitions(slices, []).world;
+    const balances = (state: WorldState) => state.entities.map(e => e.condition.caloricBalance_J);
+
+    expect(balances(merged)).toEqual(balances(serial));
+    expect(merged.runtimeState?.nutritionAccum).toBe(serial.runtimeState?.nutritionAccum);
+    expect(world.runtimeState?.nutritionAccum).toBe(initialClock);
+  });
+
+  it("counts down a field effect once per tick across partitions", () => {
+    const world = isolatedPair();
+    world.activeFieldEffects = [{
+      id: "aura", placedByEntityId: 1, origin: v3(), radius_m: SCALE.m,
+      suppressesTags: [], duration_ticks: 2,
+    }];
+    const slices = partitionWorld(world, specs);
+
+    for (const slice of slices) step(slice);
+
+    expect(slices.map(slice => slice.activeFieldEffects?.[0]?.duration_ticks)).toEqual([1, 1]);
+    expect(world.activeFieldEffects[0]?.duration_ticks).toBe(2);
+  });
+});
 
 describe("partitionWorld", () => {
   it("splits entities into two disjoint partitions", () => {
