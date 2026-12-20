@@ -9,7 +9,12 @@ import {
   runHostEvolutionBranch,
   runHostEvolutionSession,
 } from "../src/world-evolution-host-backend.js";
-import type { OpenWorldHostInput } from "../src/world-evolution-backend/index.js";
+import { TREATY_DECAY_PER_DAY } from "../src/diplomacy.js";
+import {
+  resolveWorldEvolutionProfile,
+  type OpenWorldHostInput,
+  type WorldEvolutionInput,
+} from "../src/world-evolution-backend/index.js";
 
 const FIXTURE_DIR = fileURLToPath(new URL("../fixtures/world-evolution-open-worldbuilder/", import.meta.url));
 
@@ -18,6 +23,55 @@ function readJson<T>(name: string): T {
 }
 
 describe("world-evolution-host-backend facade", () => {
+  it("keeps a peace treaty active with the same host override as a direct run", () => {
+    const input: WorldEvolutionInput = {
+      worldSeed: 42,
+      profileId: "full_world_evolution",
+      ruleOverrides: { treatyStrengthBoost_Q: TREATY_DECAY_PER_DAY.peace },
+      entities: [
+        { kind: "polity", id: "a", name: "A", population: 50_000 },
+        { kind: "polity", id: "b", name: "B", population: 50_000 },
+      ],
+      relationships: [{
+        id: "peace",
+        kind: "treaty",
+        sourceId: "a",
+        targetId: "b",
+        treatyType: "peace",
+        treatyStrength_Q: TREATY_DECAY_PER_DAY.peace,
+      }],
+    };
+
+    const direct = runHostDeterministicEvolution({ input, steps: 1 }).run;
+    const session = createHostEvolutionSession({ input });
+    const { result } = runHostEvolutionSession(session, { steps: 1 });
+
+    expect(result.initialSnapshot).toEqual(direct.initialSnapshot);
+    expect(direct.metrics.activeTreaties).toBe(1);
+    expect(result.finalSnapshot).toEqual(direct.finalSnapshot);
+    expect(result.metrics).toEqual(direct.metrics);
+  });
+
+  it("uses the input profile unless the session explicitly selects a different ruleset", () => {
+    const input: WorldEvolutionInput = {
+      worldSeed: 42,
+      profileId: "minimal_world_history",
+      entities: [{ kind: "polity", id: "a", name: "A", population: 50_000 }],
+    };
+
+    const ruleset = resolveWorldEvolutionProfile("polity_dynamics");
+    const options = { checkpointInterval: 1, includeDeltas: true };
+    const direct = runHostDeterministicEvolution({ input, profileId: ruleset.id, steps: 1, ...options }).run;
+    const session = createHostEvolutionSession({ input, rulesetId: ruleset.id, ...options });
+    const { result } = runHostEvolutionSession(session, { steps: 1 });
+
+    expect(createHostEvolutionSession({ input }).ruleset.id).toBe(input.profileId);
+    expect(createHostEvolutionSession({ input, ruleset }).ruleset).toEqual(ruleset);
+    expect(session.ruleset).toEqual(ruleset);
+    expect(result.checkpoints?.[0]?.snapshot).toEqual(direct.finalSnapshot);
+    expect(result.deltas).toEqual(direct.deltas);
+  });
+
   it("runs deterministic host input evolution with stable history projection", () => {
     const input = readJson<OpenWorldHostInput>("openworld-host-input.sample.json");
 
