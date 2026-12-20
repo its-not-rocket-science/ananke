@@ -15,6 +15,24 @@ afterEach(() => {
 });
 
 describe("content loader + injection runtime", () => {
+  it("keeps scenario adjustments local on both first load and cache hits", async () => {
+    const path = resolve("examples/content-packs/fantasy-starter.json");
+    async function runScenario() {
+      clearCatalog();
+      clearWorldExtensions();
+      const pack = await loadContentPack(path);
+      pack.weapons!.find(w => w.id === "iron_longsword")!.mass_kg += 1;
+      applyContentPack({ tick: 0, seed: 1337, entities: [] }, pack);
+      const world = createWorld(1337, [
+        { id: 1, teamId: 1, seed: 7, archetype: "fantasy_knight", weaponId: "iron_longsword" },
+      ]);
+      return world.entities[0]!.loadout.items[0]!.mass_kg;
+    }
+
+    // The starter sword weighs 1.4 kg. Each run adds 1 kg before fixed-point conversion.
+    for (let i = 0; i < 3; i++) expect(await runScenario()).toBe(2400);
+  });
+
   it("loads fantasy starter and runs a tick", async () => {
     const pack = await loadContentPack(resolve("examples/content-packs/fantasy-starter.json"));
     const world = applyContentPack({ tick: 0, seed: 1337, entities: [] }, pack);

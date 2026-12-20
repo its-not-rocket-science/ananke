@@ -149,10 +149,11 @@ function validateAgainstSchema(data: unknown, schema: unknown, path = "$"): Cont
   return errors;
 }
 
+/** Each caller owns a mutable copy of the cached, validated JSON. */
 export async function loadContentPack(path: string): Promise<ContentPack> {
   const absPath = resolve(path);
   const cached = PACK_CACHE.get(absPath);
-  if (cached) return cached;
+  if (cached) return structuredClone(cached);
 
   const raw = await readFile(absPath, "utf8");
   let parsed: unknown;
@@ -174,7 +175,7 @@ export async function loadContentPack(path: string): Promise<ContentPack> {
 
   const pack = parsed as ContentPack;
   PACK_CACHE.set(absPath, pack);
-  return pack;
+  return structuredClone(pack);
 }
 
 export function clearContentPackCache(): void {
