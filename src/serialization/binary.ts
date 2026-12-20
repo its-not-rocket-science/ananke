@@ -16,6 +16,7 @@ interface SnapshotPayloadV2 {
   full?: unknown;
   incremental?: {
     baseTick: number;
+    baseSeed?: number; // Absent in older v2 snapshots.
     diff: WorldStateDiff;
   };
 }
@@ -39,6 +40,7 @@ export function exportWorldState(world: WorldState): Uint8Array {
         tick: world.tick,
         incremental: {
           baseTick: lastExportedWorld!.tick,
+          baseSeed: lastExportedWorld!.seed,
           diff: diffWorldState(lastExportedWorld!, world),
         },
       }
@@ -104,6 +106,9 @@ export function importWorldState(data: Uint8Array): WorldState {
       }
       if (lastImportedWorld.tick !== v2.incremental.baseTick) {
         throw new Error("serialization: incremental base tick mismatch");
+      }
+      if (v2.incremental.baseSeed !== undefined && lastImportedWorld.seed !== v2.incremental.baseSeed) {
+        throw new Error("serialization: incremental base seed mismatch");
       }
       world = applyDiff(lastImportedWorld, v2.incremental.diff);
     }
