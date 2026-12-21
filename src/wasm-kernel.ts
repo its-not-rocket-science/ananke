@@ -32,6 +32,7 @@ interface InjuryExports {
   MAX_ENTITIES: WebAssembly.Global;
   writeVitals: (slot: number, fluidLoss: number, shock: number, consciousness: number,
                 dead: number, fatigue: number, suffocation: number) => void;
+  writeTreatmentRateMul: (slot: number, rateQ: number) => void;
   writeRegion: (slot: number, r: number, bleedingRate: number, structuralDamage: number,
                 internalDamage: number, surfaceDamage: number) => void;
   readFluidLoss:     (slot: number) => number;
@@ -109,6 +110,8 @@ export class WasmKernel {
         e.energy.fatigue,
         suff,
       );
+      const rateQ = e.skills?.get("medical")?.treatmentRateMul;
+      if (rateQ !== undefined && rateQ > SCALE.Q) this.injury.writeTreatmentRateMul(i, rateQ);
       for (let r = 0; r < REGION_ORDER.length; r++) {
         const reg = e.injury.byRegion[REGION_ORDER[r]!];
         this.injury.writeRegion(

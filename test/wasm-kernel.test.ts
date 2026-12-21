@@ -8,7 +8,9 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { WasmKernel } from "../src/wasm-kernel.js";
 import { mkHumanoidEntity, mkWorld } from "../src/sim/testing.js";
-import { SCALE } from "../src/units.js";
+import { stepWorld } from "../src/sim/kernel.js";
+import { buildSkillMap } from "../src/sim/skills.js";
+import { q, SCALE } from "../src/units.js";
 
 // loadWasmKernel() resolves WASM paths relative to the *compiled* JS file
 // (dist/src/wasm-kernel.js → ../as/*.wasm).  Import from dist/ so that
@@ -80,6 +82,29 @@ describe.skipIf(!wasmBuilt)("WasmKernel.shadowStep()", () => {
     expect(e.projFluidLoss).toBe(0);
     expect(e.projConsciousness).toBeGreaterThan(0);
     expect(e.projDead).toBe(false);
+  });
+
+  it("applies each entity's medical rate before testing fatal fluid loss, even on slot reuse", () => {
+    for (const rates of [[2, 0.75], [undefined, 1.5]]) {
+      const entities = rates.map((rate, i) => {
+        const e = mkHumanoidEntity(i + 1, 1, i * SCALE.m, 0);
+        if (rate !== undefined) e.skills = buildSkillMap({ medical: { treatmentRateMul: q(rate) } });
+        e.injury.fluidLoss = 7950;
+        e.injury.byRegion.leftArm!.bleedingRate = 1002; // 1000 after clotting, 50 per tick
+        return e;
+      });
+      const world = mkWorld(42, entities);
+      const projected = kernel.shadowStep(world, world.tick).entities;
+      stepWorld(world, new Map(), { tractionCoeff: q(0.85) });
+      for (const [i, e] of entities.entries()) {
+        expect(projected[i]).toMatchObject({
+          projFluidLoss: e.injury.fluidLoss,
+          projShock: e.injury.shock,
+          projConsciousness: e.injury.consciousness,
+          projDead: e.injury.dead,
+        });
+      }
+    }
   });
 
   it("dead entity is skipped — projDead remains true", () => {

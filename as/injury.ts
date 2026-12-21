@@ -3,7 +3,7 @@
 //
 // Scope: the four arithmetic-only sub-steps that run every tick for every entity:
 //   1. Clotting     — bleedingRate decays proportional to structural integrity
-//   2. Bleed → fluid loss  — sumBleedRate × DT_S / SCALE.s accumulated into fluidLoss
+//   2. Bleed → fluid loss  — scale the whole-tick increment by the medical skill
 //   3. Shock        — fluidLoss + torso internalDamage drive shock
 //   4. Consciousness — shock + suffocation drive consciousness loss; death check
 //
@@ -12,7 +12,7 @@
 //
 // Compile with: npm run build:wasm:injury
 
-import { SCALE_Q, clampQ, qMul } from "./units";
+import { SCALE_Q, clampQ, qDiv, qMul } from "./units";
 
 // ── Constants (mirror src/sim/step/injury.ts) ────────────────────────────────
 
@@ -53,6 +53,10 @@ const VITALS:        i32 = 6;         // number of vital fields
 const REGION_FIELDS: i32 = 4;
 const ENTITY_I32S:   i32 = VITALS + N_REGIONS * REGION_FIELDS; // 30 i32
 export const ENTITY_STRIDE: i32 = ENTITY_I32S * 4;             // 120 bytes
+
+// Keep the existing record layout for hosts that write the six vital fields.
+// The optional per-slot multipliers occupy 1 KiB after the last entity.
+const TREATMENT_BASE: i32 = MAX_ENTITIES * ENTITY_STRIDE;
 
 // Torso is region index 1 (head=0, torso=1, leftArm=2, rightArm=3, leftLeg=4, rightLeg=5)
 const TORSO_IDX: i32 = 1;
@@ -99,6 +103,12 @@ export function writeVitals(
   store<i32>(vitalOff(slot, V_DEAD),    dead);
   store<i32>(vitalOff(slot, V_FATIGUE), fatigue);
   store<i32>(vitalOff(slot, V_SUFF),    suffocation);
+  writeTreatmentRateMul(slot, SCALE_Q); // a reused slot starts with neutral skill
+}
+
+/** Call after writeVitals for an entity with a medical treatment bonus. */
+export function writeTreatmentRateMul(slot: i32, rateQ: i32): void {
+  store<i32>(TREATMENT_BASE + slot * 4, rateQ);
 }
 
 /** Write one region's four fields for entity at slot. r ∈ [0, N_REGIONS). */
@@ -159,7 +169,10 @@ export function stepBleedAndShock(n: i32): void {
     // rawBleed = Math.trunc(totalBleed × DT_S / SCALE_s)
     // DT_S and SCALE_s are both in SCALE.s units (10000), so DT_S = 500 (0.05 s)
     const rawBleed: i32 = <i32>((<i64>totalBleed * <i64>DT_S) / <i64>SCALE_Q);
-    const fluidLoss: i32 = clampQ(load<i32>(vitalOff(slot, V_FLUID)) + rawBleed, 0, SCALE_Q);
+    // Mirror stepInjuryProgression: truncate once per tick, then divide.
+    const rateQ = load<i32>(TREATMENT_BASE + slot * 4);
+    const bleedThisTick = rateQ > SCALE_Q ? qDiv(rawBleed, rateQ) : rawBleed;
+    const fluidLoss: i32 = clampQ(load<i32>(vitalOff(slot, V_FLUID)) + bleedThisTick, 0, SCALE_Q);
     store<i32>(vitalOff(slot, V_FLUID), fluidLoss);
 
     // ── 3. Shock accumulation ─────────────────────────────────────────────
