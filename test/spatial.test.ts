@@ -21,3 +21,22 @@ test("spatial query is deterministic and returns sorted ids", () => {
   expect(q1).toEqual(q2);
   expect(q1).toEqual([2, 10]); // sorted ids in radius
 });
+
+test("maxCount limits the sorted result across all cells", () => {
+  const world = mkWorld(42, [
+    mkHumanoidEntity(9, 1, -SCALE.m, -SCALE.m),
+    mkHumanoidEntity(7, 1, SCALE.m, -SCALE.m),
+    mkHumanoidEntity(2, 1, 0, SCALE.m),
+    mkHumanoidEntity(5, 1, 0, SCALE.m),
+  ]);
+  for (const size_m of [SCALE.m, 4 * SCALE.m]) {
+    const index = buildSpatialIndex(world, size_m);
+    const center = v3(0, 0, 0);
+    const radius_m = 2 * SCALE.m;
+    const all = queryNearbyIds(index, center, radius_m);
+    expect(all).toEqual([2, 5, 7, 9]);
+    for (const limit of [1, 2, 0, 4, 5]) {
+      expect(queryNearbyIds(index, center, radius_m, limit)).toEqual(all.slice(0, limit));
+    }
+  }
+});

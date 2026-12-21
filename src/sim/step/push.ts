@@ -32,11 +32,22 @@ export function stepPushAndRepulsion(
   for (const e of world.entities) {
     if (e.injury.dead) continue;
 
-    const ids = queryNearbyIds(spatial, e.position_m, R, tuning.maxNeighbours);
-    ids.sort((x, y) => x - y);
+    // The grid returns whole cells. Only count actual contacts against the limit.
+    const ids = queryNearbyIds(spatial, e.position_m, R);
+    let contacts = 0;
 
     for (const id of ids) {
+      if (contacts >= tuning.maxNeighbours) break;
       if (id === e.id) continue;
+      const other = index.byId.get(id);
+      if (!other || other.injury.dead) continue;
+      const dx = other.position_m.x - e.position_m.x;
+      const dy = other.position_m.y - e.position_m.y;
+      const dz = other.position_m.z - e.position_m.z;
+      if (Math.abs(dx) >= R || Math.abs(dy) >= R || Math.abs(dz) >= R) continue;
+      const d2 = BigInt(dx) * BigInt(dx) + BigInt(dy) * BigInt(dy) + BigInt(dz) * BigInt(dz);
+      if (d2 === 0n || d2 >= R2 || approxDist(dx, dy) >= R) continue;
+      contacts++;
       const a = Math.min(e.id, id);
       const b = Math.max(e.id, id);
       pairs.push({ a, b });
@@ -62,10 +73,6 @@ export function stepPushAndRepulsion(
 
     const dx = B.position_m.x - A.position_m.x;
     const dy = B.position_m.y - A.position_m.y;
-    const dz = B.position_m.z - A.position_m.z;
-
-    const d2 = BigInt(dx) * BigInt(dx) + BigInt(dy) * BigInt(dy) + BigInt(dz) * BigInt(dz);
-    if (d2 >= R2 || d2 === 0n) continue;
 
     // repel along x/y only
     const d = approxDist(dx, dy);
