@@ -1,7 +1,7 @@
 // test/arena.test.ts — Phase 20: Arena Simulation Framework tests
 
 import { describe, it, expect } from "vitest";
-import { q, SCALE } from "../src/units.js";
+import { q, qMul, SCALE } from "../src/units.js";
 import {
   runArena,
   summariseArena,
@@ -63,6 +63,39 @@ describe("scenario API", () => {
     const seeds = result.trialResults.map(t => t.seed);
     const unique = new Set(seeds);
     expect(unique.size).toBe(5);
+  });
+
+  it("keeps a seeded trial identical alone and after another trial with a skill modifier", () => {
+    function scenario(): ArenaScenario {
+      const combatants = structuredClone(CALIBRATION_ARMED_VS_UNARMED.combatants);
+      combatants[0]!.mutateOnCreate = entity => {
+        const skill = entity.skills!.get("meleeCombat")!;
+        skill.energyTransferMul = qMul(skill.energyTransferMul, q(0.8));
+      };
+      return { name: "skill penalty", combatants };
+    }
+
+    const alone = runArena(scenario(), 1, { seedOffset: 7 }).trialResults[0]!;
+    const batch = scenario();
+    const second = runArena(batch, 2, { seedOffset: 6 }).trialResults[1]!;
+    expect(second.seed).toBe(8);
+    expect(second).toEqual({ ...alone, trialIndex: 1 });
+    expect(batch.combatants[0]!.skills!.get("meleeCombat")!.energyTransferMul).toBe(q(1.10));
+  });
+
+  it("keeps setup edits to shared equipment local to one combatant", () => {
+    const scenario = duelScenario("wpn_longsword", "wpn_longsword");
+    scenario.maxTicks = 0;
+    const item = structuredClone(scenario.combatants[0]!.loadout.items[0]!);
+    const originalName = item.name;
+    for (const combatant of scenario.combatants) combatant.loadout.items = [item];
+    scenario.combatants[0]!.mutateOnCreate = e => { e.loadout.items[0]!.name = "Custom"; };
+    const names: string[] = [];
+    scenario.combatants[1]!.mutateOnCreate = e => { names.push(e.loadout.items[0]!.name); };
+
+    runArena(scenario, 2);
+    expect(names).toEqual([originalName, originalName]);
+    expect(item.name).toBe(originalName);
   });
 
   it("winRateByTeam sums to ≤ 1.0", () => {
