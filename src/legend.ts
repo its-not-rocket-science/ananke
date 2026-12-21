@@ -228,6 +228,17 @@ export function createLegendRegistry(): LegendRegistry {
 
 /** Register a legend in the registry. Overwrites any existing legend with the same ID. */
 export function registerLegend(registry: LegendRegistry, legend: Legend): void {
+  const existing = registry.legends.get(legend.legendId);
+  if (existing && existing.subjectId !== legend.subjectId) {
+    const oldIds = registry.bySubject.get(existing.subjectId);
+    if (oldIds) {
+      oldIds.delete(legend.legendId);
+      if (oldIds.size === 0) {
+        registry.bySubject.delete(existing.subjectId);
+      }
+    }
+  }
+
   registry.legends.set(legend.legendId, legend);
 
   let ids = registry.bySubject.get(legend.subjectId);
