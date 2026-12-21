@@ -45,7 +45,21 @@ export function buildEvolutionTimeline(
   const includeSummaryText = options.includeSummaryText === true;
   const events: EvolutionTimelineEvent[] = [];
 
-  let previousMetrics: WorldEvolutionMetrics | undefined;
+  let previousMetrics: WorldEvolutionMetrics | undefined = result.timeline.length > 0 && result.timeline[0] && "tick" in result.timeline[0] && result.timeline[0].tick > (result.initialSnapshot.tick ?? 0)
+    ? {
+        totalPopulation: result.initialSnapshot.polities.reduce((acc, p) => acc + p.population, 0),
+        totalTreasury_cu: result.initialSnapshot.polities.reduce((acc, p) => acc + p.treasury_cu, 0),
+        avgStability_Q: result.initialSnapshot.polities.length > 0 ? Math.floor(result.initialSnapshot.polities.reduce((acc, p) => acc + p.stability_Q, 0) / result.initialSnapshot.polities.length) : 0,
+        avgMorale_Q: result.initialSnapshot.polities.length > 0 ? Math.floor(result.initialSnapshot.polities.reduce((acc, p) => acc + p.morale_Q, 0) / result.initialSnapshot.polities.length) : 0,
+        activeWars: result.initialSnapshot.activeWars.length,
+        activeTreaties: result.initialSnapshot.treaties.length,
+        viableTradeRoutes: result.initialSnapshot.tradeRoutes.length,
+        activeEpidemics: result.initialSnapshot.epidemics.length,
+        activeClimateEvents: result.initialSnapshot.climateByPolity.length,
+        migrationsThisStep: 0,
+        migrationsTotalPopulation: 0,
+      }
+    : undefined;
   let sequence = 0;
 
   for (const stepEvent of result.timeline) {
