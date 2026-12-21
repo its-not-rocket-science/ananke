@@ -273,7 +273,7 @@ export function deriveAtmosphericState(
 
   const wind: AtmosphericWind = srcWind
     ? { dx_m: srcWind.dx_m, dy_m: srcWind.dy_m, dz_m: 0, speed_mps: srcWind.speed_mps, turbulence_Q }
-    : ZERO_WIND;
+    : { ...ZERO_WIND };
 
   // ── Weather-derived modifiers ─────────────────────────────────────────────
   const wmod = weather ? deriveWeatherModifiers(weather) : null;
