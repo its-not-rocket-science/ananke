@@ -89,7 +89,7 @@ export function generateSpeciesIndividual(
     : base;
   const spec: SpeciesEntitySpec = {
     attributes:         attrs,
-    innateTraits:       species.innateTraits       ?? [],
+    innateTraits:       [...(species.innateTraits ?? [])],
     innateCapabilities: species.innateCapabilities ?? [],
     naturalWeapons:     species.naturalWeapons     ?? [],
   };
