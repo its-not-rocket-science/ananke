@@ -8,6 +8,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The WASM injury projection now applies the medical treatment bonus to each tick's fluid loss before checking for death, matching the TypeScript kernel (#281).
+
 ## [0.5.4] — 2026-06-14
 
 ### Added
