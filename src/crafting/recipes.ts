@@ -329,10 +329,11 @@ function qualityToDescriptor(quality_Q: Q): RecipeResolutionResult["descriptor"]
 
 /** Get recipe by ID. */
 export function getRecipeById(id: string): Recipe | undefined {
-  return SAMPLE_RECIPES.find(r => r.id === id);
+  const recipe = SAMPLE_RECIPES.find(r => r.id === id);
+  return recipe ? structuredClone(recipe) : undefined;
 }
 
 /** Get all recipes. */
 export function getAllRecipes(): Recipe[] {
-  return SAMPLE_RECIPES;
+  return structuredClone(SAMPLE_RECIPES);
 }
