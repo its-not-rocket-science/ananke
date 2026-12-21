@@ -28,3 +28,22 @@ test("push/repulsion produces separating velocities for overlapping entities", (
   expect(A.velocity_mps.x).toBeLessThan(0);
   expect(B.velocity_mps.x).toBeGreaterThan(0);
 });
+
+test("distant cell occupants do not consume the contact limit", () => {
+  function run(cellSize_m: number) {
+    const bystanders = Array.from({ length: 10 }, (_, i) =>
+      mkHumanoidEntity(i + 1, 1, (i % 5) * SCALE.m / 2, Math.trunc(i / 5) * SCALE.m)
+    );
+    const a = mkHumanoidEntity(11, 1, 3 * SCALE.m, 3 * SCALE.m);
+    const b = mkHumanoidEntity(12, 1, 3 * SCALE.m + 3000, 3 * SCALE.m);
+    const world = mkWorld(42, [...bystanders, a, b]);
+    stepWorld(world, new Map(), { tractionCoeff: q(1), cellSize_m });
+    return world.entities.map(e => e.velocity_mps.x);
+  }
+
+  const fine = run(SCALE.m);
+  expect(fine[10]).toBeLessThan(0);
+  expect(fine[11]).toBe(-fine[10]!);
+  expect(run(4 * SCALE.m)).toEqual(fine);
+  expect(run(8 * SCALE.m)).toEqual(fine);
+});

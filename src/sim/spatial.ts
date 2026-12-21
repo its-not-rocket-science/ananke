@@ -45,6 +45,8 @@ export function buildSpatialIndex(world: WorldState, cellSize_m: number): Spatia
 }
 
 export function queryNearbyIds(index: SpatialIndex, pos: Vec3, radius_m: number, maxCount?: number): number[] {
+  const limit = maxCount === undefined ? Infinity : Math.trunc(maxCount);
+  if (limit <= 0) return [];
   const cell_m = index.cell_m;
   const r = Math.max(0, radius_m);
 
@@ -59,15 +61,13 @@ export function queryNearbyIds(index: SpatialIndex, pos: Vec3, radius_m: number,
       const key = pack(cx, cy);
       const ids = index.cells.get(key);
       if (!ids) continue;
-      // already sorted
-      for (const id of ids) {
-        out.push(id);
-        if (maxCount !== undefined && out.length >= maxCount) break;
-      }
+      // Each cell is sorted, so only its first "limit" IDs can be in the global prefix.
+      for (let i = 0; i < ids.length && i < limit; i++) out.push(ids[i]!);
     }
   }
 
   // deterministic overall order: sort once (cheap; neighbourhood small)
   out.sort((a, b) => a - b);
+  if (out.length > limit) out.length = limit;
   return out;
 }
