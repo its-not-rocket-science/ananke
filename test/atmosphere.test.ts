@@ -32,6 +32,19 @@ const TO_WEST     = { x_Sm: -1_000_000, y_Sm: 0 };  // 100 m west
 // ── deriveAtmosphericState ────────────────────────────────────────────────────
 
 describe("deriveAtmosphericState", () => {
+  it("isolates wind edits from existing and future calm atmospheres", () => {
+    const existing = deriveAtmosphericState();
+    const preview = deriveAtmosphericState();
+    const original = preview.wind.speed_mps;
+    try {
+      preview.wind.speed_mps = 500;
+      expect(existing.wind.speed_mps).toBe(0);
+      expect(deriveAtmosphericState({}).wind.speed_mps).toBe(0);
+    } finally {
+      preview.wind.speed_mps = original;
+    }
+  });
+
   it("returns calm clear-sky defaults when no weather or biome provided", () => {
     const state = deriveAtmosphericState();
     expect(state.wind.speed_mps).toBe(0);
