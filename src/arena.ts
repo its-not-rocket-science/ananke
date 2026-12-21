@@ -258,8 +258,13 @@ function buildTrialEntity(c: ArenaCombatant, trialSeed: number): Entity {
     grapple:      { holdingTargetId: 0, heldByIds: [], gripQ: q(0), position: "standing" as const },
   };
 
-  c.mutateOnCreate?.(entity);
-  return entity;
+  if (!c.mutateOnCreate) return entity;
+
+  // Skills, equipment and body-plan data can still point into shared templates.
+  // Isolate them before the hook runs, without cloning callbacks on the scenario.
+  const trialEntity = structuredClone(entity);
+  c.mutateOnCreate(trialEntity);
+  return trialEntity;
 }
 
 function buildTrialWorld(scenario: ArenaScenario, trialSeed: number): WorldState {
