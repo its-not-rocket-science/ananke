@@ -24,6 +24,7 @@ interface InjuryExports {
   // write API
   writeVitals: (slot: number, fluidLoss: number, shock: number, consciousness: number,
                 dead: number, fatigue: number, suffocation: number) => void;
+  writeTreatmentRateMul: (slot: number, rateQ: number) => void;
   writeRegion: (slot: number, r: number, bleedingRate: number, structuralDamage: number,
                 internalDamage: number, surfaceDamage: number) => void;
   // read API
@@ -151,6 +152,30 @@ describe.skipIf(!wasmAvailable)("AS injury.wasm vs TypeScript reference", () => 
   });
 
   // ── Bleed → fluid loss ─────────────────────────────────────────────────────
+
+  it("divides only the truncated tick loss and resets the bonus when reusing a slot", () => {
+    // The tick loses 50.95 before truncation. Dividing the truncated 50 by 1.3 yields 38.
+    writeHealthyEntity(ex, 0, [1021]);
+    ex.writeTreatmentRateMul(0, q(1.3));
+    ex.stepBleedAndShock(1);
+    expect(ex.readFluidLoss(0)).toBe(38);
+    expect(ex.readBleedingRate(0, 0)).toBe(1019);
+
+    writeHealthyEntity(ex, 0, [1021]);
+    ex.stepBleedAndShock(1);
+    expect(ex.readFluidLoss(0)).toBe(50);
+  });
+
+  it("keeps the last entity's region data separate from the first treatment multiplier", () => {
+    const n = Number(ex.MAX_ENTITIES.value);
+    for (let i = 0; i < n; i++) writeHealthyEntity(ex, i, [1002]);
+    ex.writeTreatmentRateMul(0, q(2));
+    ex.writeTreatmentRateMul(n - 1, q(1.25));
+    ex.stepBleedAndShock(n);
+    expect(ex.readFluidLoss(0)).toBe(25);
+    expect(ex.readFluidLoss(n - 2)).toBe(50);
+    expect(ex.readFluidLoss(n - 1)).toBe(40);
+  });
 
   it("bleeding at q(0.20) for 1 tick adds expected fluid loss", () => {
     writeHealthyEntity(ex, 0, [0, q(0.20), 0, 0, 0, 0]);
