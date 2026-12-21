@@ -204,14 +204,13 @@ export function stepSleep(entity: Entity, elapsedSeconds: number, isSleeping: bo
     s.awakeSeconds  += elapsedSeconds;
     s.phaseSeconds  += elapsedSeconds;
 
-    // Debt accrues only for time spent beyond the optimal waking window
-    const debtStart = Math.max(prevAwake, OPTIMAL_AWAKE_S);
-    const debtEnd   = s.awakeSeconds;
-    if (debtEnd > debtStart) {
-      s.sleepDebt_s = Math.min(
-        MAX_SLEEP_DEBT_S,
-        s.sleepDebt_s + Math.round((debtEnd - debtStart) / 2),
-      );
+    // Round cumulative debt at both ends so two one-second steps accrue
+    // the same debt as a single two-second step.
+    const excessBefore_s = Math.max(0, prevAwake - OPTIMAL_AWAKE_S);
+    const excessAfter_s  = Math.max(0, s.awakeSeconds - OPTIMAL_AWAKE_S);
+    if (excessAfter_s > excessBefore_s) {
+      const accrued_s = Math.round(excessAfter_s / 2) - Math.round(excessBefore_s / 2);
+      s.sleepDebt_s = Math.min(MAX_SLEEP_DEBT_S, s.sleepDebt_s + accrued_s);
     }
   } else {
     if (s.phase === "awake") {

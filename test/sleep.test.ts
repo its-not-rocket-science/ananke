@@ -190,6 +190,37 @@ describe("stepSleep — awake mode", () => {
     expect(e.sleep!.sleepDebt_s).toBeGreaterThan(0);
   });
 
+  it("rounds debt over the waking period even when a step crosses the threshold", () => {
+    const e = mkHumanoidEntity(42, 1, 0, 0);
+    stepSleep(e, OPTIMAL_AWAKE_S - 2, false);
+    stepSleep(e, 3, false);
+    expect(e.sleep!.sleepDebt_s).toBe(1);
+    stepSleep(e, 1, false);
+    expect(e.sleep!.sleepDebt_s).toBe(1);
+    stepSleep(e, 3, false);
+    expect(e.sleep!.sleepDebt_s).toBe(3);
+  });
+
+  it("keeps debt and cognition consistent after a nap across update intervals", () => {
+    const run = (interval: number) => {
+      const e = mkHumanoidEntity(42, 1, 0, 0);
+      stepSleep(e, OPTIMAL_AWAKE_S, false);
+      for (let t = 0; t < 24 * 3600; t += interval) {
+        stepSleep(e, interval, false);
+      }
+      stepSleep(e, 90 * 60, true);
+      return {
+        debt_s: e.sleep!.sleepDebt_s,
+        cognition_Q: deriveSleepDeprivationMuls(e.sleep!).cognitionFluid_Q,
+      };
+    };
+
+    const expected = { debt_s: 12 * 3600 - 90 * 60, cognition_Q: SCALE.Q };
+    expect(run(24 * 3600)).toEqual(expected);
+    expect(run(2)).toEqual(expected);
+    expect(run(1)).toEqual(expected);
+  });
+
   it("sleepDebt_s does not accumulate within OPTIMAL_AWAKE_S (16 h)", () => {
     const e = mkHumanoidEntity(1, 1, 0, 0);
     stepSleep(e, 8 * 3600, false);
