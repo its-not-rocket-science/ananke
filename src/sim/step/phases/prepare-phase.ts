@@ -15,7 +15,7 @@ export interface PreparedKernelFrame {
 
 export function runPreparePhase(world: WorldState, ctx: KernelContext): PreparedKernelFrame {
   const runtimeState = world.runtimeState ?? (world.runtimeState = {});
-  runtimeState.sensoryEnv = ctx.sensoryEnv ?? DEFAULT_SENSORY_ENV;
+  runtimeState.sensoryEnv = { ...(ctx.sensoryEnv ?? DEFAULT_SENSORY_ENV) };
 
   if (ctx.weather) {
     const wMod = deriveWeatherModifiers(ctx.weather);
