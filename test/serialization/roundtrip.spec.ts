@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 
 import { createWorld } from "../../src/world-factory.js";
@@ -14,6 +14,25 @@ function mkWorld(seed: number) {
 }
 
 describe("world binary serialization", () => {
+  it("emits byte-identical snapshots regardless of wall-clock time", () => {
+    const world = mkWorld(42);
+    const now = vi.spyOn(Date, "now");
+
+    now.mockReturnValue(1_000);
+    resetSerializationContext();
+    const first = exportWorldState(world);
+    const firstLegacy = exportLegacyV1WorldState(world);
+
+    now.mockReturnValue(2_000);
+    resetSerializationContext();
+    const second = exportWorldState(world);
+    const secondLegacy = exportLegacyV1WorldState(world);
+    now.mockRestore();
+
+    expect(second).toEqual(first);
+    expect(secondLegacy).toEqual(firstLegacy);
+  });
+
   it("round-trip world -> serialize -> deserialize -> step -> compare", () => {
     resetSerializationContext();
     const original = mkWorld(42);
