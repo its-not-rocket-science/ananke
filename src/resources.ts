@@ -231,9 +231,10 @@ export function depleteDeposit(deposit: ResourceDeposit, yieldThisStep_cu: numbe
 /**
  * Advance extraction for `elapsedDays` days.
  *
- * 1. Computes `computeDailyYield × elapsedDays`.
+ * 1. Computes and applies yield one day at a time so depletion affects the
+ *    following day's yield consistently, regardless of host batching.
  * 2. Adds yield to `polity.treasury_cu` and `state.cumulativeYield_cu`.
- * 3. Depletes deposit richness proportional to yield.
+ * 3. Depletes deposit richness after each simulated day.
  *
  * Mutates `polity.treasury_cu`, `state.cumulativeYield_cu`, and `deposit.richness_Q`.
  */
@@ -243,12 +244,31 @@ export function stepExtraction(
   polity:      Polity,
   elapsedDays: number,
 ): ExtractionStepResult {
-  const daily    = computeDailyYield(deposit, state, polity.techEra);
-  const yield_cu = daily * elapsedDays;
+  let yield_cu = 0;
+  let remainingDays = Math.max(0, elapsedDays);
+
+  while (remainingDays > 0) {
+    const stepDays = Math.min(1, remainingDays);
+    const daily    = computeDailyYield(deposit, state, polity.techEra);
+    const stepYield_cu = daily * stepDays;
+
+    if (stepYield_cu <= 0) break;
+
+    const richnessBefore = deposit.richness_Q;
+    yield_cu += stepYield_cu;
+    depleteDeposit(deposit, stepYield_cu);
+    remainingDays -= stepDays;
+
+    // If rounding produced no depletion, richness and daily yield will remain
+    // constant for the rest of the interval, so avoid an unbounded day loop.
+    if (deposit.richness_Q === richnessBefore) {
+      yield_cu += daily * remainingDays;
+      remainingDays = 0;
+    }
+  }
 
   polity.treasury_cu         += yield_cu;
   state.cumulativeYield_cu   += yield_cu;
-  depleteDeposit(deposit, yield_cu);
 
   const exhausted = deposit.richness_Q <= DEPLETION_EXHAUSTED_Q;
   return { yield_cu, richness_Q: deposit.richness_Q, exhausted };
