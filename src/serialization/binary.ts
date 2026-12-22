@@ -7,6 +7,9 @@ const FORMAT_VERSION = 2;
 
 const COMPRESSION_NONE = 0;
 const COMPRESSION_LZ4_WASM = 1;
+// Wall-clock time is not part of the simulation input. Keep the reserved
+// timestamp field stable so identical worlds produce identical snapshots.
+const DETERMINISTIC_TIMESTAMP = 0n;
 
 type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 
@@ -55,7 +58,7 @@ export function exportWorldState(world: WorldState): Uint8Array {
   const w = new BytesWriter(28 + bytes.length);
   w.u32(MAGIC);
   w.u32(FORMAT_VERSION);
-  w.u64(BigInt(Date.now()));
+  w.u64(DETERMINISTIC_TIMESTAMP);
   w.u32(checksum);
   w.u8(codec);
   w.u8(0); // reserved
@@ -126,7 +129,7 @@ export function exportLegacyV1WorldState(world: WorldState): Uint8Array {
   const w = new BytesWriter(28 + payloadRaw.length);
   w.u32(MAGIC);
   w.u32(1);
-  w.u64(BigInt(Date.now()));
+  w.u64(DETERMINISTIC_TIMESTAMP);
   w.u32(checksum);
   w.u8(COMPRESSION_NONE);
   w.u8(0);
