@@ -727,3 +727,14 @@ describe("Relationship System Integration", () => {
     expect(rSocial.affinity_Q).toBeLessThan(0);
   });
 });
+
+it("isolates relationship events across restores of a parsed checkpoint", () => {
+  const graph = createRelationshipGraph();
+  establishRelationship(graph, 1, 2, 0);
+  const save = JSON.parse(JSON.stringify(serializeRelationshipGraph(graph)));
+  const run = () => recordRelationshipEvent(deserializeRelationshipGraph(save), 1, 2,
+    { tick: 1, type: "saved", magnitude_Q: q(0.5) })!.bond;
+  expect(run()).toBe("friend");
+  expect(run()).toBe("friend");
+  expect(save.relationships[0][1].history).toHaveLength(0);
+});

@@ -1090,3 +1090,13 @@ describe("Chronicle Serialization", () => {
     });
   });
 });
+
+it("replays seeded entries independently from a shared parsed checkpoint", () => {
+  const save = JSON.parse(JSON.stringify(serializeChronicle(createChronicle("world", "world", 0))));
+  const run = () => addChronicleEntry(deserializeChronicle(save), {
+    tick: 10, significance: 50, eventType: "entity_death", actors: [1],
+    template: "death", variables: { actorName: "Hero" },
+  }, 42).entryId;
+  expect(run()).toBe(run());
+  expect(save.entries).toHaveLength(0);
+});

@@ -393,10 +393,10 @@ export function deserializeChronicle(data: unknown): Chronicle {
     chronicleId: (d.chronicleId as string) ?? "",
     scope: (d.scope as ChronicleScope) ?? "world",
     ownerId: d.ownerId as number | string | undefined,
-    entries: Array.isArray(d.entries) ? (d.entries as ChronicleEntry[]) : [],
+    entries: Array.isArray(d.entries) ? structuredClone(d.entries as ChronicleEntry[]) : [],
     createdAtTick: (d.createdAtTick as number) ?? 0,
     lastEntryTick: (d.lastEntryTick as number) ?? 0,
-    detectedArcs: Array.isArray(d.detectedArcs) ? (d.detectedArcs as StoryArc[]) : [],
+    detectedArcs: Array.isArray(d.detectedArcs) ? structuredClone(d.detectedArcs as StoryArc[]) : [],
   };
 }
 

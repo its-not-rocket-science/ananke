@@ -527,7 +527,7 @@ export function deserializeRelationshipGraph(data: unknown): RelationshipGraph {
 
   if (Array.isArray(d.relationships)) {
     for (const [key, rel] of d.relationships) {
-      graph.relationships.set(key, rel as Relationship);
+      graph.relationships.set(key, structuredClone(rel as Relationship));
     }
   }
 
