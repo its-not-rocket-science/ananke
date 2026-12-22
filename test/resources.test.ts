@@ -307,6 +307,28 @@ describe("stepExtraction", () => {
     const r30  = stepExtraction(d2, s2, pol2, 30);
     expect(r30.yield_cu).toBeGreaterThan(r7.yield_cu);
   });
+
+  it("matches daily replay when depletion changes yield", () => {
+    const batchDeposit = createDeposit("batch", "p1", "silver", q(0.80) as Q, 500);
+    const dailyDeposit = createDeposit("daily", "p1", "silver", q(0.80) as Q, 500);
+    const batchState = createExtractionState("batch");
+    const dailyState = createExtractionState("daily");
+    batchState.assignedWorkers = 500;
+    dailyState.assignedWorkers = 500;
+    const batchPolity = makePolity(TechEra.Modern, 0);
+    const dailyPolity = makePolity(TechEra.Modern, 0);
+
+    const batchResult = stepExtraction(batchDeposit, batchState, batchPolity, 30);
+    let dailyYield = 0;
+    for (let day = 0; day < 30; day++) {
+      dailyYield += stepExtraction(dailyDeposit, dailyState, dailyPolity, 1).yield_cu;
+    }
+
+    expect(batchResult.yield_cu).toBe(dailyYield);
+    expect(batchPolity.treasury_cu).toBe(dailyPolity.treasury_cu);
+    expect(batchState.cumulativeYield_cu).toBe(dailyState.cumulativeYield_cu);
+    expect(batchDeposit.richness_Q).toBe(dailyDeposit.richness_Q);
+  });
 });
 
 // ── computeTotalDailyResourceIncome ──────────────────────────────────────────
