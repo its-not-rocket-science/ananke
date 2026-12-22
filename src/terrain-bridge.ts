@@ -272,8 +272,8 @@ export function mergeBattleOutcome(
       killed++;
     } else {
       // Carry forward post-battle wounds and psychological state
-      if (entity.injury    !== undefined) campaignEntity.injury    = entity.injury;
-      if (entity.condition !== undefined) campaignEntity.condition = entity.condition;
+      if (entity.injury    !== undefined) campaignEntity.injury    = structuredClone(entity.injury);
+      if (entity.condition !== undefined) campaignEntity.condition = structuredClone(entity.condition);
       survived++;
     }
   }

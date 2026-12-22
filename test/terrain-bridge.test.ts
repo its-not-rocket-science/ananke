@@ -507,6 +507,25 @@ describe("mergeBattleOutcome", () => {
     expect((campaign.entities.get(1)!.condition as any).suppressedTicks).toBe(10);
   });
 
+  it("isolates survivors in two campaigns merged from the same outcome", () => {
+    const survivor = makeEntity(1, 1);
+    survivor.condition.suppressedTicks = 4;
+    const outcome = { worldState: makeWorld([survivor]), elapsedSeconds: 1 };
+    const a = makeCampaign();
+    const b = makeCampaign();
+    mergeBattleOutcome(a, outcome);
+    mergeBattleOutcome(b, outcome);
+
+    const first = a.entities.get(1)!;
+    first.condition.suppressedTicks--;
+    first.injury.shock = q(0.5);
+    for (const other of [b.entities.get(1)!, survivor]) {
+      expect(other.condition.suppressedTicks).toBe(4);
+      expect(other.injury.shock).toBe(q(0));
+      expect(first.injury.byRegion).not.toBe(other.injury.byRegion);
+    }
+  });
+
   it("appends a log entry", () => {
     const campaign = makeCampaign();
     const outcome: BattleOutcome = {
