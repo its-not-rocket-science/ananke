@@ -1,6 +1,6 @@
 // test/world-generation.test.ts — Phase 46: Procedural World Generation Tests
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   generateWorld,
   DEFAULT_WORLDGEN_CONFIG,
@@ -19,6 +19,22 @@ describe("World Generation", () => {
       expect(world.factions).toHaveLength(DEFAULT_WORLDGEN_CONFIG.factionCount);
       expect(world.inhabitants.length).toBeGreaterThan(0);
       expect(world.createdAtTick).toBe(0);
+    });
+
+    it("keeps settlement coordinates stable across host trig implementations", () => {
+      const nativeCos = Math.cos;
+      // Edge 159 and Node 24 round cos(0.40835) to adjacent doubles.
+      const cos = vi.spyOn(Math, "cos").mockImplementation(angle =>
+        angle === 0.40835 ? 0.9177772794789089 : nativeCos(angle)
+      );
+      try {
+        const world = generateWorld({
+          ...DEFAULT_WORLDGEN_CONFIG, worldSeed: 14657012, worldSize_m: 486445,
+        }, 0);
+        expect(world.settlements[0]!.position).toEqual({ x: 378281, y: 301658 });
+      } finally {
+        cos.mockRestore();
+      }
     });
 
     it("generates deterministic world from same seed", () => {

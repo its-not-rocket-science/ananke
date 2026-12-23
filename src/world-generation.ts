@@ -131,6 +131,28 @@ function generateIndividualName(rng: { q01: () => Q }): string {
 
 // ── Settlement Generation ─────────────────────────────────────────────────────
 
+// Native trig can differ by one ulp across engines, enough to cross a
+// metre boundary after truncation. Reduce the angle to [-pi/4, pi/4]
+// and evaluate the cosine and sine series using only basic arithmetic.
+function settlementDirection(angle: number): [number, number] {
+  const quadrant = Math.round(angle / (Math.PI / 2));
+  const x = angle - quadrant * (Math.PI / 2);
+  const square = x * x;
+  let cos = 1;
+  let sinc = 1;
+  for (let n = 16; n >= 2; n -= 2) {
+    cos = 1 - square * cos / ((n - 1) * n);
+    sinc = 1 - square * sinc / (n * (n + 1));
+  }
+  const sin = x * sinc;
+  switch (quadrant % 4) {
+    case 1: return [-sin, cos];
+    case 2: return [-cos, -sin];
+    case 3: return [sin, -cos];
+    default: return [cos, sin];
+  }
+}
+
 function generateSettlements(config: WorldGenConfig, tick: number): Settlement[] {
   const settlements: Settlement[] = [];
 
@@ -140,8 +162,9 @@ function generateSettlements(config: WorldGenConfig, tick: number): Settlement[]
 
     const angle = (i / config.settlementCount) * Math.PI * 2 + (rng.q01() / SCALE.Q) * 0.5;
     const dist = (rng.q01() / SCALE.Q) * config.worldSize_m * 0.4;
-    const x = Math.trunc(config.worldSize_m / 2 + Math.cos(angle) * dist);
-    const y = Math.trunc(config.worldSize_m / 2 + Math.sin(angle) * dist);
+    const [dx, dy] = settlementDirection(angle);
+    const x = Math.trunc(config.worldSize_m / 2 + dx * dist);
+    const y = Math.trunc(config.worldSize_m / 2 + dy * dist);
 
     const tierRoll = rng.q01() / SCALE.Q;
     let tier = 0;
