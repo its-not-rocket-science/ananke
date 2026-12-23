@@ -150,12 +150,12 @@ export function applyDiff(base: WorldState, diff: WorldStateDiff): WorldState {
   // Modify entities (patch changed fields)
   entities = entities.map(e => {
     const patch = diff.modified.find(p => p.id === e.id);
-    if (!patch) return e;
-    return { ...(e as object), ...patch.changes } as unknown as Entity;
+    if (!patch) return structuredClone(e);
+    return { ...structuredClone(e), ...patch.changes } as unknown as Entity;
   });
 
   // Add new entities
-  entities = [...entities, ...diff.added];
+  entities = [...entities, ...diff.added.map(e => structuredClone(e))];
 
   // Restore canonical sort order (ascending id)
   entities.sort((a, b) => a.id - b.id);
