@@ -17,6 +17,27 @@ function readJson<T>(name: string): T {
 }
 
 describe("open-world host adapter", () => {
+  it("keeps distinct trade link IDs ordered even when collation ties", () => {
+    const input: OpenWorldHostInput = {
+      worldSeed: 42,
+      regions: [],
+      settlements: [],
+      factions: ["a", "b"].map(id => ({ id, name: id, treasury_cu: 100080, population: 1000 })),
+      tradeLinks: [
+        { id: "route-\u2708", sourceFactionId: "a", targetFactionId: "b", sharedBorderCount: 1 },
+        { id: "route-\u2708\ufe0f", sourceFactionId: "a", targetFactionId: "b", sharedBorderCount: 5 },
+      ],
+    };
+    const reversed = { ...input, tradeLinks: [...input.tradeLinks!].reverse() };
+    const balances = (host: OpenWorldHostInput) => {
+      const { snapshot } = toAnankeEvolutionStateFromOpenWorld(host);
+      const result = runWorldEvolution({ snapshot, steps: 1, profileId: "minimal_world_history" });
+      return result.finalSnapshot.polities.map(p => p.treasury_cu);
+    };
+    expect(balances(reversed)).toEqual(balances(input));
+    expect(canonicalizeOpenWorldInput(reversed)).toEqual(canonicalizeOpenWorldInput(input));
+  });
+
   it("canonicalizes host input deterministically", () => {
     const input = readJson<OpenWorldHostInput>("openworld-host-input.sample.json");
     const shuffled: OpenWorldHostInput = {

@@ -151,7 +151,9 @@ export function canonicalizeOpenWorldInput(input: OpenWorldHostInput): OpenWorld
     ...(input.tradeLinks != null ? {
       tradeLinks: [...input.tradeLinks]
         .map((tradeLink) => ({ ...tradeLink, ...withOptional("metadata", canonicalizeMetadataBuckets(tradeLink.metadata)) }))
-        .sort((a, b) => a.id.localeCompare(b.id)),
+        // Collation can tie distinct IDs (e.g. a variation selector).
+        // Resolve ties before the adapter drops link IDs from border pairs.
+        .sort((a, b) => a.id.localeCompare(b.id) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     } : {}),
     ...withOptional("environment", environment),
     ...withOptional("lore", lore),
