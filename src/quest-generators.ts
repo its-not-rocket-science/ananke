@@ -379,12 +379,20 @@ export function selectTemplate(
   const totalWeight = eligible.reduce((sum, t) => sum + t.weight, 0);
   let roll = (ctx.seed % totalWeight);
 
-  for (const template of eligible) {
+  const selected = eligible.find(template => {
     roll -= template.weight;
-    if (roll < 0) return template;
-  }
+    return roll < 0;
+  }) ?? eligible[eligible.length - 1]!;
 
-  return eligible[eligible.length - 1] ?? null;
+  // Preserve identity for caller-owned pools. Default picks are editable
+  // drafts, so their mutable fields must not point into the global library.
+  if (templates !== QUEST_TEMPLATES) return selected;
+  return {
+    ...selected,
+    baseReward: structuredClone(selected.baseReward),
+    objectiveGenerators: [...selected.objectiveGenerators],
+    ...(selected.factionRange ? { factionRange: [...selected.factionRange] as [number, number] } : {}),
+  };
 }
 
 /**
