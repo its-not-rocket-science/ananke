@@ -740,6 +740,24 @@ describe("Serialization", () => {
 // ── Quest Generator Tests ──────────────────────────────────────────────────────
 
 describe("Quest Template Selection", () => {
+  it("isolates a draft selection from subsequent default quest rolls", () => {
+    const ctx: QuestContext = {
+      seed: 42, settlementTier: 2, factionStanding: 0, availableCompetences: [],
+    };
+    const draft = selectTemplate(ctx)!;
+    const original = QUEST_TEMPLATES.find(t => t.templateId === draft.templateId)!;
+    const weight = original.weight;
+    try {
+      draft.weight = 1;
+      expect(selectTemplate({ ...ctx })?.templateId).toBe(original.templateId);
+      expect(original.weight).toBe(weight);
+      expect(draft.objectiveGenerators).not.toBe(original.objectiveGenerators);
+      expect(draft.baseReward).not.toBe(original.baseReward);
+    } finally {
+      original.weight = weight;
+    }
+  });
+
   it("selects template based on tier and faction", () => {
     const ctx: QuestContext = {
       settlementTier: 2,
