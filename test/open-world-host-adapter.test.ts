@@ -17,6 +17,51 @@ function readJson<T>(name: string): T {
 }
 
 describe("open-world host adapter", () => {
+  it("canonicalizes simultaneous climate events before checkpointing without reordering host data", () => {
+    const event = (eventId: string, type: "drought" | "earthquake") => ({
+      event: { eventId, type, severity_Q: 5000, durationDays: 3 },
+      elapsedDays: 0, remainingDays: 3,
+    });
+    const events = [event("Q", "earthquake"), event("D", "drought")];
+    const input = (active: typeof events): OpenWorldHostInput => ({
+      worldSeed: 42, regions: [], settlements: [],
+      factions: [{ id: "vale", name: "Vale", population: 10000 }],
+      environment: { climateByPolity: [{ polityId: "p.vale", active }] },
+    });
+    const a = input(events);
+    const b = input(structuredClone(events).reverse());
+    const simulate = (world: OpenWorldHostInput) => runWorldEvolution({
+      snapshot: toAnankeEvolutionStateFromOpenWorld(world).snapshot, steps: 1, checkpointInterval: 1,
+    });
+    const left = simulate(a);
+    const right = simulate(b);
+    expect(left.metrics).toEqual(right.metrics);
+    expect(events.map(x => x.event.eventId)).toEqual(["Q", "D"]);
+    expect(left.checkpoints).toEqual(right.checkpoints);
+    expect(left).toEqual(right);
+    expect(canonicalizeOpenWorldInput(a)).toEqual(canonicalizeOpenWorldInput(b));
+  });
+
+  it("keeps earlier starts first and resolves repeated event IDs deterministically", () => {
+    const quake = {
+      event: { eventId: "a", type: "earthquake" as const, severity_Q: 5000, durationDays: 3 },
+      elapsedDays: 0, remainingDays: 3,
+    };
+    const older = { ...quake, event: { ...quake.event, eventId: "z" }, elapsedDays: 1, remainingDays: 2 };
+    const milder = { ...quake, event: { ...quake.event, severity_Q: 3000 } };
+    const drought = { ...quake, event: { ...quake.event, type: "drought" as const } };
+    const active = [quake, older, milder, drought];
+    const world: OpenWorldHostInput = {
+      worldSeed: 42, regions: [], settlements: [],
+      factions: [{ id: "vale", name: "Vale" }],
+      environment: { climateByPolity: [{ polityId: "p.vale", active }] },
+    };
+    const canonical = canonicalizeOpenWorldInput(world);
+    expect(canonical.environment?.climateByPolity?.[0]?.active).toEqual([older, drought, milder, quake]);
+    expect(active).toEqual([quake, older, milder, drought]);
+    expect(canonicalizeOpenWorldInput(canonical)).toEqual(canonical);
+  });
+
   it("canonicalizes host input deterministically", () => {
     const input = readJson<OpenWorldHostInput>("openworld-host-input.sample.json");
     const shuffled: OpenWorldHostInput = {

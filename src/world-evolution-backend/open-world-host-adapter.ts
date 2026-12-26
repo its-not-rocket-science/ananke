@@ -1,3 +1,4 @@
+import type { ActiveClimateEvent } from "../climate.js";
 import type { TreatyType } from "../diplomacy.js";
 import { SCALE } from "../units.js";
 import {
@@ -113,12 +114,22 @@ export interface OpenWorldMappedState {
   context: OpenWorldAdapterContext;
 }
 
+function compareActiveEvents(a: ActiveClimateEvent, b: ActiveClimateEvent): number {
+  // Keep earlier starts first. Break simultaneous starts without relying on host collation.
+  if (a.elapsedDays !== b.elapsedDays) return b.elapsedDays - a.elapsedDays;
+  const x = a.event;
+  const y = b.event;
+  if (x.eventId !== y.eventId) return x.eventId < y.eventId ? -1 : 1;
+  if (x.type !== y.type) return x.type < y.type ? -1 : 1;
+  return x.severity_Q - y.severity_Q || x.durationDays - y.durationDays || a.remainingDays - b.remainingDays;
+}
+
 export function canonicalizeOpenWorldInput(input: OpenWorldHostInput): OpenWorldHostInput {
   const environment = input.environment == null ? undefined : {
     ...(input.environment.climateByRegionId != null ? { climateByRegionId: canonicalizeStringRecord(input.environment.climateByRegionId) } : {}),
     ...(input.environment.climateByPolity != null ? {
       climateByPolity: [...input.environment.climateByPolity]
-        .map((entry) => ({ polityId: entry.polityId, active: [...entry.active] }))
+        .map((entry) => ({ polityId: entry.polityId, active: [...entry.active].sort(compareActiveEvents) }))
         .sort((a, b) => a.polityId.localeCompare(b.polityId)),
     } : {}),
     ...withOptional("metadata", canonicalizeMetadataBuckets(input.environment.metadata)),
