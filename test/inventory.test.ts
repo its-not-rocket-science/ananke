@@ -23,6 +23,7 @@ import {
   applyItemMod,
   removeItemMod,
   getItemStatMultiplier,
+  getItemInstanceMass,
   serializeInventory,
   deserializeInventory,
   getItemCountByTemplateId,
@@ -167,6 +168,30 @@ describe("Item Operations", () => {
     expect(result.success).toBe(true);
     expect(bag.items.length).toBe(1);
     expect(bag.items[0]!.instanceId).toBe("sword_1");
+  });
+
+  it("preserves capacity when a host writes the default weight multiplier", () => {
+    const item = mkTestItem("ring", "ring", 10);
+    const bag = createContainer("pouch", "Pouch", 10, 2);
+    const weightMul = getItemStatMultiplier(item, "weightMul");
+    applyItemMod(item, { type: "enchanted", name: "Lucky", statMultipliers: { weightMul } });
+
+    expect(addItemToContainer(bag, item).success).toBe(true);
+    expect(getItemInstanceMass(item)).toBe(10);
+    expect(addItemToContainer(bag, mkTestItem("coin")).success).toBe(false);
+  });
+
+  it("applies a fractional weight multiplier once to the stack", () => {
+    const item = mkTestItem("arrows", "arrow", 100);
+    applyItemMod(item, { type: "enchanted", name: "Light", statMultipliers: { weightMul: q(0.75) } });
+    expect(getItemInstanceMass(item)).toBe(75);
+  });
+
+  it("combines weight modifiers before rounding the stack mass", () => {
+    const item = mkTestItem("arrows", "arrow", 3);
+    applyItemMod(item, { type: "enchanted", name: "Light", statMultipliers: { weightMul: q(0.5) } });
+    applyItemMod(item, { type: "reinforced", name: "Heavy", statMultipliers: { weightMul: q(2) } });
+    expect(getItemInstanceMass(item)).toBe(3);
   });
 
   it("rejects item that exceeds capacity", () => {
