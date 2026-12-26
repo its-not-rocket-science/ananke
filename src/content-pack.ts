@@ -654,8 +654,8 @@ export function loadPack(manifest: AnankePackManifest): LoadPackResult {
     }
     return {
       packId,
-      registeredIds: existing.registeredIds,
-      scenarioIds:   existing.scenarioIds,
+      registeredIds: [...existing.registeredIds],
+      scenarioIds:   [...existing.scenarioIds],
       fingerprint:   existing.fingerprint,
       errors:        [],
     };
@@ -721,8 +721,8 @@ export function loadPack(manifest: AnankePackManifest): LoadPackResult {
 
   _packs.set(packId, {
     manifest,
-    registeredIds,
-    scenarioIds,
+    registeredIds: [...registeredIds],
+    scenarioIds:   [...scenarioIds],
     fingerprint,
     scenarios: scenarioMap,
   });
@@ -738,8 +738,8 @@ export function getLoadedPack(packId: string): LoadPackResult | undefined {
   if (e === undefined) return undefined;
   return {
     packId,
-    registeredIds: e.registeredIds,
-    scenarioIds:   e.scenarioIds,
+    registeredIds: [...e.registeredIds],
+    scenarioIds:   [...e.scenarioIds],
     fingerprint:   e.fingerprint,
     errors:        [],
   };

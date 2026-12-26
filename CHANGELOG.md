@@ -8,6 +8,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `loadPack` and `getLoadedPack` now return independent ID lists. Consuming a scenario queue or editing the list of registered items no longer changes subsequent pack summaries.
+
 ## [0.5.4] — 2026-06-14
 
 ### Added
