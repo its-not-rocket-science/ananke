@@ -89,7 +89,7 @@ export interface MergeResult {
  *
  * Each partition slice contains:
  * - All world-level scalar / subsystem fields (shared, copy-on-write).
- * - Only the entities whose ids appear in `spec.entities`.
+ * - Independent copies of the entities whose ids appear in `spec.entities`.
  *
  * Entity ids not referenced in any spec are silently dropped from all slices.
  * If you need unassigned entities preserved, include them in one of the specs.
@@ -111,14 +111,23 @@ export function partitionWorld(world: WorldState, specs: PartitionSpec[]): World
     const entities: Entity[] = [];
     for (const id of spec.entities) {
       const e = entityMap.get(id);
-      if (e !== undefined) entities.push(e);
+      if (!e) continue;
+      // Derived anatomy helpers contain functions. Rebuild both caches lazily
+      // on the receiving side, without removing them from the host entity.
+      if (e.anatomyHelpers || e.compiledAnatomy) {
+        const { anatomyHelpers, compiledAnatomy, ...state } = e;
+        entities.push(state);
+      } else {
+        entities.push(e);
+      }
     }
     // Maintain canonical ascending-id sort within partition
     entities.sort((a, b) => a.id - b.id);
 
     return {
       ...(world as object),
-      entities,
+      // An in-process step needs the same isolation as a worker message.
+      entities: structuredClone(entities),
     } as WorldState;
   });
 }

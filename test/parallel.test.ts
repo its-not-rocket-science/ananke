@@ -12,6 +12,10 @@ import {
   type PartitionSpec,
 } from "../src/parallel.js";
 import { mkHumanoidEntity, mkWorld } from "../src/sim/testing.js";
+import { HUMANOID_PLAN } from "../src/sim/bodyplan.js";
+import { ensureAnatomyRuntime } from "../src/sim/entity.js";
+import { stepWorld } from "../src/sim/kernel.js";
+import { SCALE } from "../src/units.js";
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -98,6 +102,43 @@ describe("partitionWorld", () => {
     ]);
     expect(slices[0]!.entities).toHaveLength(1);
     expect(slices[0]!.entities[0]!.id).toBe(1);
+  });
+
+  it("keeps a local preview from advancing the host or another split", () => {
+    const host = mkWorld(42, [mkHumanoidEntity(1, 1, 0, 0)]);
+    const split = () => partitionWorld(host, [{ regionIds: ["west"], entities: [1] }])[0]!;
+    const preview = split();
+    const primary = split();
+    const worker = structuredClone(primary);
+    const advance = (world: typeof host) => stepWorld(world, new Map([[1, [{
+      kind: "move", mode: "run", dir: { x: SCALE.Q, y: 0, z: 0 }, intensity: SCALE.Q,
+    }]]]), { tractionCoeff: SCALE.Q });
+
+    advance(preview);
+    expect(preview.entities[0]!.position_m.x).toBeGreaterThan(0);
+    expect(host.entities[0]!.position_m.x).toBe(0);
+    expect(primary).toEqual(worker);
+
+    advance(primary);
+    advance(worker);
+    expect(primary).toEqual(worker);
+    expect(preview).toEqual(worker);
+  });
+
+  it("copies nested Maps and rebuilds derived helpers on the receiving side", () => {
+    const entity = mkHumanoidEntity(1, 1, 0, 0);
+    entity.bodyPlan = HUMANOID_PLAN;
+    entity.foodInventory = new Map([["ration", 2]]);
+    const host = mkWorld(42, [entity]);
+    const helpers = ensureAnatomyRuntime(entity).helpers;
+    expect(helpers).toBeDefined();
+
+    const [slice] = partitionWorld(host, [{ regionIds: ["west"], entities: [1] }]);
+    slice!.entities[0]!.foodInventory!.set("ration", 1);
+    expect(entity.foodInventory.get("ration")).toBe(2);
+    expect(entity.anatomyHelpers).toBe(helpers);
+    const received = structuredClone(slice!.entities[0]!);
+    expect(ensureAnatomyRuntime(received).helpers).toBeDefined();
   });
 
   it("throws for empty specs array", () => {
