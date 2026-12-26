@@ -207,6 +207,30 @@ describe("loadPack", () => {
     expect(second.packId).toBe(`test-pack-idem@1.0.0`);
   });
 
+  it.each(["initial load", "cached load", "registry lookup"])(
+    "isolates ID lists returned by %s",
+    (source) => {
+      const weapon = uid("queue_weapon");
+      const pack: AnankePackManifest = {
+        name: "drills",
+        version: "1.0.0",
+        weapons: [makeWeapon(weapon)],
+        scenarios: ["lobby", "tower"].map(id => makeScenario(id, "KNIGHT_INFANTRY", weapon)),
+      };
+      const first = loadPack(pack);
+      expect(first.errors).toEqual([]);
+      const result = source === "initial load" ? first
+        : source === "cached load" ? loadPack(pack)
+        : getLoadedPack(first.packId)!;
+      result.scenarioIds.shift();
+      result.registeredIds.length = 0;
+
+      const expected = { scenarioIds: ["lobby", "tower"], registeredIds: [`weapon:${weapon}`] };
+      expect(loadPack(pack)).toMatchObject(expected);
+      expect(getLoadedPack(first.packId)).toMatchObject(expected);
+    },
+  );
+
   it("rejects duplicate load for same packId when manifest content differs", () => {
     const packIdName = "test-pack-dup-conflict";
     const first: AnankePackManifest = {
