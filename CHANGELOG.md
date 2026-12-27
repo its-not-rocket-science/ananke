@@ -8,6 +8,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Inventory now applies the combined fixed-point weight multiplier once. An explicit 1× modifier no longer makes an item 10,000 times heavier or prevents it fitting in a container.
+
 ## [0.5.4] — 2026-06-14
 
 ### Added

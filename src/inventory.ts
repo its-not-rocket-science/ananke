@@ -247,20 +247,10 @@ export function calculateContainerWeight(container: Container): number {
 
 /** Get mass of a single item instance (including modifications). */
 export function getItemInstanceMass(item: ItemInstance): number {
-  // Base mass would come from template lookup; here we use a placeholder
-  // In practice, this would reference the equipment catalogue
-  let mass = item.quantity; // Simplified: assume 1kg per quantity unit
-
-  // Apply weight modifications
-  if (item.modifications) {
-    for (const mod of item.modifications) {
-      if (mod.statMultipliers?.weightMul) {
-        mass = mulDiv(mass * SCALE.Q, mod.statMultipliers.weightMul, SCALE.Q);
-      }
-    }
-  }
-
-  return mass;
+  // Quantity stands in for base mass until the equipment catalogue supplies it.
+  // Combine modifiers first so fractional changes don't truncate the mass at each step.
+  const weightMul = getItemStatMultiplier(item, "weightMul");
+  return weightMul === SCALE.Q ? item.quantity : mulDiv(item.quantity, weightMul, SCALE.Q);
 }
 
 /** Calculate total encumbrance for an inventory. */
