@@ -221,7 +221,11 @@ export function registerArchetype(json: unknown): Archetype {
     ? (ARCHETYPE_BASES[baseName] ?? (() => { throw new Error(`${ctx}: unknown base "${baseName}"`); })())
     : HUMAN_BASE;
 
-  const result: Archetype = { ...base };
+  // Clone nested profile objects as well as the top-level archetype. A shallow
+  // copy would let edits to a registered draft mutate the built-in template,
+  // so clearing the catalog could change the next world created from that
+  // template.
+  const result: Archetype = structuredClone(base);
 
   // Apply overrides
   const rawOverrides = obj["overrides"];

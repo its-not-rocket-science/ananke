@@ -49,6 +49,19 @@ describe("registerArchetype", () => {
     expect(arch.peakForce_N).toBe(HUMAN_BASE.peakForce_N);
   });
 
+  it("does not alias mutable cognition when inheriting a built-in archetype", () => {
+    const original = HUMAN_BASE.cognition?.bodilyKinesthetic;
+    const draft = registerArchetype({ id: uid("draft") });
+
+    expect(draft.cognition?.bodilyKinesthetic).toBe(original);
+    draft.cognition!.bodilyKinesthetic = q(1);
+
+    expect(HUMAN_BASE.cognition?.bodilyKinesthetic).toBe(original);
+    clearCatalog();
+    expect(registerArchetype({ id: uid("draft") }).cognition?.bodilyKinesthetic)
+      .toBe(original);
+  });
+
   it("overrides mass_kg with kg unit conversion", () => {
     const id = uid("arch");
     const arch = registerArchetype({ id, overrides: { mass_kg: 110 } });
