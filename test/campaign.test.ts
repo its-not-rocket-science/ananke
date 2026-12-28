@@ -105,6 +105,36 @@ describe("mergeEntityState", () => {
 // ── Group: time advancement ───────────────────────────────────────────────────
 
 describe("stepCampaignTime", () => {
+  it("keeps thermal progress across campaign steps and a save/load", () => {
+    const start = () => createCampaign("camp", [makeEntity(1)], "2026-01-01T00:00:00Z");
+    const options = { downtimeConfig: {
+      treatments: new Map([[1, { careLevel: "none" as const }]]),
+      thermalAmbient_Q: q(0),
+      rest: true,
+    } };
+    const full = start();
+    const [expected] = stepCampaignTime(full, 1200, options);
+    expect(expected!.finalCoreTemp_Q).toBeLessThan(q(0.5));
+    expect(full.entities.get(1)!.condition.coreTemp_Q).toBe(expected!.finalCoreTemp_Q);
+
+    const split = start();
+    stepCampaignTime(split, 600, options);
+    const restored = deserialiseCampaign(serialiseCampaign(split));
+    for (const game of [split, restored]) {
+      const [last] = stepCampaignTime(game, 600, options);
+      expect(last!.finalCoreTemp_Q).toBe(expected!.finalCoreTemp_Q);
+      expect(game.entities.get(1)!.condition.coreTemp_Q).toBe(expected!.finalCoreTemp_Q);
+    }
+  });
+
+  it("preserves existing core temperature without a thermal simulation", () => {
+    const entity = makeEntity(1);
+    entity.condition.coreTemp_Q = q(0.48);
+    const c = createCampaign("camp", [entity]);
+    stepCampaignTime(c, 10);
+    expect(c.entities.get(1)!.condition.coreTemp_Q).toBe(q(0.48));
+  });
+
   it("advances worldTime_s by exact delta", () => {
     const c = createCampaign("test", []);
     stepCampaignTime(c, 3600);

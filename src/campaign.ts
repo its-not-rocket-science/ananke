@@ -202,6 +202,10 @@ export function stepCampaignTime(
       entity.injury = report.finalInjury as InjuryState;
     }
 
+    if (report.finalCoreTemp_Q !== undefined) {
+      entity.condition.coreTemp_Q = report.finalCoreTemp_Q;
+    }
+
     if (report.died) {
       campaign.log.push({
         worldTime_s: campaign.worldTime_s,

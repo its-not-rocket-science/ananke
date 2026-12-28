@@ -8,6 +8,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Campaigns now retain core temperature across consecutive periods of rest and when resuming a saved game (#424).
+
 ## [0.5.4] — 2026-06-14
 
 ### Added
