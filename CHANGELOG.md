@@ -8,6 +8,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- World evolution now reports the winners, stability changes and territory transfers applied during each day. The optional fifth argument of `stepPolityDay` collects those outcomes. Existing four-argument calls are unchanged (#429).
+
 ## [0.5.4] — 2026-06-14
 
 ### Added

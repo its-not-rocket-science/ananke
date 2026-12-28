@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { q } from "../src/units.js";
-import { createPolity, createPolityRegistry, stepPolityDay, type PolityPair } from "../src/polity.js";
+import { createPolity, createPolityRegistry, resolveWarOutcome, stepPolityDay, type PolityPair } from "../src/polity.js";
+import { TechEra } from "../src/sim/tech.js";
 import { signTreaty } from "../src/diplomacy.js";
 import { establishRoute } from "../src/trade-routes.js";
 import { createGovernanceState, PRESET_LAW_CODES } from "../src/governance.js";
 import type { DiseaseProfile } from "../src/sim/disease.js";
 import {
   WORLD_EVOLUTION_BACKEND_SCHEMA_VERSION,
+  buildEvolutionTimeline,
   createWorldEvolutionSnapshot,
   listAvailableWorldEvolutionProfiles,
   resolveWorldEvolutionProfile,
@@ -137,6 +139,33 @@ describe("world-evolution-backend", () => {
 
     const result = runWorldEvolution(req);
     expect(result.finalSnapshot.polities).toEqual(controlPolities);
+  });
+
+  it.each([4, 42])("reports the exact outcome applied on the first day for seed %i", (seed) => {
+    const req = createBaselineRequest({ steps: 1, profileId: "polity_dynamics" });
+    const a = createPolity("a", "A", "fa", ["port"], 100_000, 0, TechEra.Medieval);
+    const b = createPolity("b", "B", "fb", ["island"], 80_000, 0, TechEra.Medieval);
+    const expected = resolveWarOutcome(a, b, seed, 0);
+    req.snapshot = {
+      ...req.snapshot, worldSeed: seed, polities: [a, b], activeWars: [["a", "b"]],
+      pairs: [], governanceStates: [], tradeRoutes: [], treaties: [],
+    };
+
+    const result = runWorldEvolution(req);
+    expect(result.timeline[0]!.wars).toEqual([expected]);
+    const owner = result.finalSnapshot.polities.find(p => p.locationIds.includes("island"));
+    expect(owner?.id).toBe(expected.attackerWins ? "a" : "b");
+    const conflict = buildEvolutionTimeline(result, { includeSummaryText: true }).find(e => e.category === "conflict");
+    expect(conflict?.summary).toBe(expected.attackerWins ? "a prevailed over b." : "a failed against b.");
+  });
+
+  it("does not report battles when the polity step is disabled", () => {
+    const profile = { ...resolveWorldEvolutionProfile("polity_dynamics"), polityDayEnabled: false };
+    const req = createBaselineRequest({ steps: 1, profile });
+    const result = runWorldEvolution(req);
+    expect(result.finalSnapshot.activeWars).toEqual(req.snapshot.activeWars);
+    expect(result.timeline[0]!.wars).toEqual([]);
+    expect(buildEvolutionTimeline(result).some(e => e.category === "conflict")).toBe(false);
   });
 
   it("exposes predefined host-friendly profiles", () => {

@@ -174,11 +174,10 @@ function evolveSingleStep(runtime: RuntimeState, step: number): WorldEvolutionSt
   const { snapshot, polityRegistry, profile } = runtime;
   const tick = snapshot.tick;
 
+  const wars: PolityWarResult[] = [];
   const polityDayResult = profile.polityDayEnabled
-    ? stepPolityDay(polityRegistry, snapshot.pairs, snapshot.worldSeed, tick)
+    ? stepPolityDay(polityRegistry, snapshot.pairs, snapshot.worldSeed, tick, wars)
     : { trade: [], moraleDeltas: new Map(), stabilityDeltas: new Map() };
-
-  const wars = applyWarEffectsForMetrics(polityRegistry, snapshot.worldSeed, tick);
 
   if (profile.governanceEnabled) {
     for (const polity of sortedPolities(polityRegistry)) {
@@ -276,34 +275,6 @@ function evolveSingleStep(runtime: RuntimeState, step: number): WorldEvolutionSt
     epidemicPopulationDelta,
     metrics: computeWorldMetrics(runtime, migrations, epidemicPopulationDelta),
   };
-}
-
-function applyWarEffectsForMetrics(
-  registry: PolityRegistry,
-  worldSeed: number,
-  tick: number,
-): PolityWarResult[] {
-  // Wars are already stepped inside stepPolityDay; this returns a deterministic log representation.
-  const wars: PolityWarResult[] = [];
-  for (const pair of [...registry.activeWars].sort()) {
-    const [aId, bId] = pair.split(":");
-    if (!aId || !bId) continue;
-    const attacker = registry.polities.get(aId);
-    const defender = registry.polities.get(bId);
-    if (!attacker || !defender) continue;
-    wars.push({
-      attackerId: attacker.id,
-      defenderId: defender.id,
-      attackerWins: attacker.militaryStrength_Q >= defender.militaryStrength_Q,
-      stabilityDeltaAttacker: 0,
-      stabilityDeltaDefender: 0,
-      territoryGained: [],
-    });
-    // worldSeed and tick remain part of signature to preserve deterministic call-site identity.
-    void worldSeed;
-    void tick;
-  }
-  return wars;
 }
 
 function buildMigrationContext(registry: PolityRegistry): Map<string, { polityId: string; isAtWar: boolean }> {

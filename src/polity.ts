@@ -490,6 +490,7 @@ export function computePolityDiseaseSpread(
  *
  * **War**: For each active war, resolve one day of combat, apply stability
  * consequences, and transfer territory on attacker victory.
+ * If supplied, `warLog` receives the actual outcomes in resolution order.
  *
  * **Morale/Stability**: For each polity:
  * - Stability decays daily; recovers when morale > q(0.50).
@@ -507,6 +508,7 @@ export function stepPolityDay(
   pairs:     PolityPair[],
   worldSeed: number,
   tick:      number,
+  warLog: PolityWarResult[] | undefined = undefined,
 ): PolityDayResult {
   const tradeResults: PolityTradeResult[] = [];
   const moraleDeltas    = new Map<string, Q>();
@@ -539,6 +541,7 @@ export function stepPolityDay(
 
     // Alphabetically-first polity is treated as the aggressor this tick
     const result = resolveWarOutcome(polityA, polityB, worldSeed, tick);
+    warLog?.push(result);
     polityA.stabilityQ = clampQ(polityA.stabilityQ + result.stabilityDeltaAttacker, 0, SCALE.Q) as Q;
     polityB.stabilityQ = clampQ(polityB.stabilityQ + result.stabilityDeltaDefender, 0, SCALE.Q) as Q;
 
