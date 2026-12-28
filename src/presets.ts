@@ -30,7 +30,7 @@ import type { Entity } from "./sim/entity.js";
 function findWeapon(id: string) {
   const w = STARTER_WEAPONS.find(w => w.id === id);
   if (!w) throw new Error(`weapon ${id} not found in STARTER_WEAPONS`);
-  return w;
+  return structuredClone(w);
 }
 
 // ── factories ─────────────────────────────────────────────────────────────────
@@ -125,7 +125,7 @@ export function mkKnight(
 ): Entity {
   const attrs = generateIndividual(id, KNIGHT_INFANTRY);
   const longsword   = findWeapon("wpn_longsword");
-  const plateArmour = STARTER_ARMOUR[2]!;  // arm_plate — heaviest, resist_J = 800
+  const plateArmour = structuredClone(STARTER_ARMOUR[2]!);  // arm_plate — heaviest, resist_J = 800
 
   return {
     id,
