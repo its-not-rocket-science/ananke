@@ -22,6 +22,7 @@ import {
   breakVassalBond,
 } from "../src/feudal.js";
 import { createPolity } from "../src/polity.js";
+import { TechEra } from "../src/sim/tech.js";
 import { createRenownRegistry, getRenownRecord } from "../src/renown.js";
 
 // ── createFeudalRegistry ───────────────────────────────────────────────────────
@@ -86,6 +87,52 @@ describe("createVassalBond", () => {
 });
 
 // ── getBond ────────────────────────────────────────────────────────────────────
+
+describe("namespaced polity IDs", () => {
+  it.each([false, true])("keeps both tribute rates in either insertion order (reverse=%s)", reverse => {
+    const r = createFeudalRegistry();
+    const pairs = [
+      ["bay", "east:port", q(0.10)],
+      ["bay:east", "port", q(0.30)],
+    ] as const;
+    for (const [v, l, rate] of reverse ? [...pairs].reverse() : pairs) {
+      createVassalBond(r, v, l, "voluntary", rate);
+    }
+
+    const bay = createPolity("bay", "Bay", "f1", [], 1000, 365_000, TechEra.Medieval);
+    const port = createPolity("east:port", "East Port", "f2", [], 1000, 0, TechEra.Medieval);
+    expect(applyDailyTribute(bay, port, getBond(r, bay.id, port.id)!)).toBe(100);
+    expect(r.bonds.size).toBe(2);
+    expect(breakVassalBond(r, "bay", "east:port")).toBe(true);
+    expect(getBond(r, "bay:east", "port")?.tributeRate_Q).toBe(q(0.30));
+  });
+
+  it("only uses a legacy key for its original directed pair", () => {
+    const r = createFeudalRegistry();
+    const old = createVassalBond(createFeudalRegistry(), "bay", "east:port", "oath_sworn");
+    r.bonds.set("bay:east:port", old);
+    expect(getBond(r, "bay", "east:port")).toBe(old);
+    expect(getBond(r, "bay:east", "port")).toBeUndefined();
+    expect(breakVassalBond(r, "bay:east", "port")).toBe(false);
+    const other = createVassalBond(r, "bay:east", "port", "conquered");
+    const renewal = createVassalBond(r, "bay", "east:port", "voluntary");
+    expect(r.bonds.size).toBe(2);
+    expect(getLiege(r, "bay")).toBe(renewal);
+    expect(breakVassalBond(r, "bay", "east:port")).toBe(true);
+    expect(getBond(r, "bay:east", "port")).toBe(other);
+  });
+
+  it("preserves plain keys and distinguishes repeated separators from literal escapes", () => {
+    const r = createFeudalRegistry();
+    const plain = createVassalBond(r, "a", "b", "voluntary");
+    expect(r.bonds.get("a:b")).toBe(plain);
+    for (const id of ["a:", "a::", "a%3A", "a\\u003a"]) {
+      createVassalBond(r, id, "b", "voluntary");
+    }
+    expect(r.bonds.size).toBe(5);
+    expect(getBond(r, "a", ":b")).toBeUndefined();
+  });
+});
 
 describe("getBond", () => {
   it("returns the bond for a known pair", () => {

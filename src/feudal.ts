@@ -47,7 +47,7 @@ export interface VassalBond {
   establishedTick: number;
 }
 
-/** Registry of all vassal bonds, keyed by `"vassalId:liegeId"`. */
+/** Bonds keyed by directed pair. Use getBond for IDs that contain colons. */
 export interface FeudalRegistry {
   bonds: Map<string, VassalBond>;
 }
@@ -90,8 +90,17 @@ export function createFeudalRegistry(): FeudalRegistry {
 
 // ── Bond key ──────────────────────────────────────────────────────────────────
 
-function bondKey(vassalId: string, liegeId: string): string {
-  return `${vassalId}:${liegeId}`;
+function bondKey(registry: FeudalRegistry, vassalId: string, liegeId: string): string {
+  const legacy = `${vassalId}:${liegeId}`;
+  if (!vassalId.includes(":") && !liegeId.includes(":")) return legacy;
+
+  // Keep old saves readable, but never borrow a different pair's bond.
+  const saved = registry.bonds.get(legacy);
+  if (saved?.vassalPolityId === vassalId && saved.liegePolityId === liegeId) return legacy;
+
+  // A pair of segment arrays is unambiguous and contains no literal colon,
+  // so it cannot collide with any key written by an older host.
+  return JSON.stringify([vassalId.split(":"), liegeId.split(":")]);
 }
 
 // ── Bond management ───────────────────────────────────────────────────────────
@@ -122,7 +131,7 @@ export function createVassalBond(
     strength_Q:      LOYALTY_BASE_STRENGTH[loyaltyType],
     establishedTick: tick,
   };
-  registry.bonds.set(bondKey(vassalPolityId, liegePolityId), bond);
+  registry.bonds.set(bondKey(registry, vassalPolityId, liegePolityId), bond);
   return bond;
 }
 
@@ -132,7 +141,7 @@ export function getBond(
   vassalId:  string,
   liegeId:   string,
 ): VassalBond | undefined {
-  return registry.bonds.get(bondKey(vassalId, liegeId));
+  return registry.bonds.get(bondKey(registry, vassalId, liegeId));
 }
 
 /** Return all active bonds where `liegeId` is the lord. */
@@ -244,7 +253,7 @@ export function breakVassalBond(
   vassalRulerId?: number,
   renownRegistry?: RenownRegistry,
 ): boolean {
-  const key  = bondKey(vassalPolityId, liegePolityId);
+  const key  = bondKey(registry, vassalPolityId, liegePolityId);
   const bond = registry.bonds.get(key);
   if (!bond) return false;
 

@@ -8,6 +8,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Vassal bonds with colon-containing polity IDs now keep separate tribute rates. Existing bonds remain readable through the registry helpers.
+
 ## [0.5.4] — 2026-06-14
 
 ### Added
