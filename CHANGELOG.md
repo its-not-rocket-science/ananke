@@ -8,6 +8,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `createPolity` copies the starting location list so edits to a preview cannot change territorial transfers in another campaign.
+
 ## [0.5.4] — 2026-06-14
 
 ### Added

@@ -237,7 +237,7 @@ export function createPolity(
   moraleQ:     Q = q(0.65) as Q,
 ): Polity {
   const polity: Polity = {
-    id, name, factionId, locationIds, population, treasury_cu, techEra,
+    id, name, factionId, locationIds: [...locationIds], population, treasury_cu, techEra,
     militaryStrength_Q: q(0) as Q,
     stabilityQ,
     moraleQ,

@@ -60,6 +60,33 @@ const CONTACT_PROFILE: DiseaseProfile = {
 // ── createPolity ──────────────────────────────────────────────────────────────
 
 describe("createPolity", () => {
+  it("keeps the original location order when the caller reuses the input array", () => {
+    const locations = ["valley", "harbour"];
+    const polity = createPolity("b", "B", "fb", locations, 1000, 0, TechEra.Medieval);
+    locations.reverse();
+    expect(polity.locationIds).toEqual(["valley", "harbour"]);
+    polity.locationIds.push("quarry");
+    expect(locations).toEqual(["harbour", "valley"]);
+  });
+
+  it("captures the same territory live and after loading a save despite a preview edit", () => {
+    const locations = ["valley", "harbour"];
+    const makeDefender = () => createPolity("b", "B", "fb", locations, 1000, 0, TechEra.Medieval);
+    const live = makeDefender();
+    const saved: typeof live = JSON.parse(JSON.stringify(live));
+    const preview = makeDefender();
+    preview.locationIds.splice(0, 1, "quarry");
+
+    for (const defender of [live, saved]) {
+      const attacker = createPolity("a", "A", "fa", [], 100_000, 0, TechEra.Medieval);
+      const registry = createPolityRegistry([attacker, defender]);
+      declareWar(registry, "a", "b");
+      stepPolityDay(registry, [], 42, 1);
+      expect(attacker.locationIds).toEqual(["valley"]);
+      expect(defender.locationIds).toEqual(["harbour"]);
+    }
+  });
+
   it("sets all fields correctly", () => {
     const p = createPolity("alpha", "Alpha", "faction_a", ["loc1"], 100_000, 50_000, TechEra.Medieval);
     expect(p.id).toBe("alpha");
