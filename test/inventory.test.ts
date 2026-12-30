@@ -352,6 +352,21 @@ describe("Encumbrance Calculations", () => {
     expect(result.category).toBe("medium");
     expect(result.effectiveFineControl).toBeLessThan(q(0.60));
   });
+
+  it("does not share mutable category penalties between calls", () => {
+    const inv = createInventory(1);
+    inv.maxEncumbrance_Kg = 50000;
+    inv.encumbrance_Kg = 30000; // medium load
+
+    const first = getEncumbranceCategory(inv);
+    first.penalties.fineControlPenalty_Q = q(0);
+    first.penalties.noMove = true;
+
+    const second = getEncumbranceCategory(inv);
+    expect(second.category).toBe("medium");
+    expect(second.penalties.fineControlPenalty_Q).toBe(q(0.10));
+    expect(second.penalties.noMove).toBe(false);
+  });
 });
 
 // ── Item Modifications ─────────────────────────────────────────────────────────

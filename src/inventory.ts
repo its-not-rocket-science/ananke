@@ -306,19 +306,24 @@ export function recalculateEncumbrance(
 export function getEncumbranceCategory(
   inventory: Inventory,
 ): EncumbranceCategoryDef {
+  const copyCategory = (category: EncumbranceCategoryDef): EncumbranceCategoryDef => ({
+    ...category,
+    penalties: { ...category.penalties },
+  });
+
   if (inventory.maxEncumbrance_Kg <= 0) {
-    return ENCUMBRANCE_CATEGORIES[4]!; // Overloaded if no capacity
+    return copyCategory(ENCUMBRANCE_CATEGORIES[4]!); // Overloaded if no capacity
   }
 
   const ratio = inventory.encumbrance_Kg / inventory.maxEncumbrance_Kg;
 
   for (const category of ENCUMBRANCE_CATEGORIES) {
     if (ratio < category.maxRatio) {
-      return category;
+      return copyCategory(category);
     }
   }
 
-  return ENCUMBRANCE_CATEGORIES[ENCUMBRANCE_CATEGORIES.length - 1]!;
+  return copyCategory(ENCUMBRANCE_CATEGORIES[ENCUMBRANCE_CATEGORIES.length - 1]!);
 }
 
 /** Get effective encumbrance penalties (combines with any existing penalties). */
