@@ -217,7 +217,9 @@ export function slopeAtPosition(
 
 /** Convenience: build a SlopeGrid from a record of "cx,cy" → SlopeInfo. */
 export function buildSlopeGrid(cells: Record<string, SlopeInfo>): SlopeGrid {
-  return new Map(Object.entries(cells));
+  return new Map(
+    Object.entries(cells).map(([key, info]) => [key, { ...info }])
+  );
 }
 
 // ─── Hazards ──────────────────────────────────────────────────────────────────
