@@ -191,6 +191,25 @@ describe("resolveSuccession — renown_based", () => {
   });
 });
 
+describe("resolveSuccession — tied partners", () => {
+  it.each(["primogeniture", "renown_based", "election"] as const)(
+    "ignores partnership registration order under %s",
+    (type) => {
+      const resolve = (ids: number[]) => {
+        const lineage = createLineageRegistry();
+        for (const id of ids) recordPartnership(lineage, 1, id);
+        const renown = makeRenown([2, q(0.5)], [10, q(0.5)]);
+        return resolveSuccession(lineage, 1, renown, { type }, SEED, TICK);
+      };
+
+      const forward = resolve([2, 10]);
+      const reverse = resolve([10, 2]);
+      expect(reverse.heirId).toBe(forward.heirId);
+      expect(reverse.candidates.map(c => c.entityId)).toEqual([2, 10]);
+    },
+  );
+});
+
 // ── resolveSuccession — election ──────────────────────────────────────────────
 
 describe("resolveSuccession — election", () => {

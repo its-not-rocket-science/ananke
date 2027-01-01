@@ -239,9 +239,9 @@ export function resolveSuccession(
     c.claimStrength_Q = computeClaimStrength(c, ruleType, firstBornId);
   }
 
-  // Sort: claim strength desc, then kinshipDegree asc (closer kin breaks ties)
+  // Break exact ties by ID so graph traversal order cannot change the seeded draw.
   raw.sort((a, b) =>
-    b.claimStrength_Q - a.claimStrength_Q || a.kinshipDegree - b.kinshipDegree,
+    b.claimStrength_Q - a.claimStrength_Q || a.kinshipDegree - b.kinshipDegree || a.entityId - b.entityId,
   );
 
   // Select heir
